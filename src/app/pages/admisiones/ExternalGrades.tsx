@@ -13,13 +13,17 @@ type Scale = {version: string; nombre: string; minimo: string; maximo: string; d
 export type Decision = {materia: string; periodo: string; valor: string; categoria: string | null; criterio: string; responsable: string; siee: Scale}
 export type Change = {version: number; anterior: Pick<Decision, 'valor' | 'categoria' | 'responsable' | 'criterio'>; nueva: Pick<Decision, 'valor' | 'categoria' | 'responsable'>;
   aprobacion_anterior: string; registrado_en: string; motivo: string; archivo_token: string; archivo_nombre: string}
-export type Result = {eleccion?: SourceComparison | null; version: number; rectificaciones: Change[]; token: string; materia_token: string | null; periodo_token: string | null; materia_origen: string; periodo_origen: string; desde: string; hasta: string; valor_original: string; decision: Decision | null; aprobado_en: string | null}
+type Proposal = {token: string; estado: 'pendiente' | 'aprobada' | 'devuelta' | 'no_seleccionada'; docente: string; fecha: string; propia: boolean; en_comparacion?: boolean;
+  materia_token?: string; periodo_token?: string;
+  escala?: Pick<Scale, 'nombre' | 'minimo' | 'maximo' | 'version'>;
+  materia: string; periodo: string; valor: string; categoria: string | null; criterio: string; responsable?: string; resuelta_en?: string; motivo?: string | null}
+export type Result = {area_token?: string | null; materia_destino?: string | null; propuestas?: Proposal[]; eleccion?: SourceComparison | null; version: number; rectificaciones: Change[]; token: string; materia_token: string | null; periodo_token: string | null; materia_origen: string; periodo_origen: string; desde: string; hasta: string; valor_original: string; decision: Decision | null; aprobado_en: string | null}
 type Certificate = {archivo_token: string; archivo_nombre: string; colegio_origen: string; grado_origen: string; escala_origen: string; fecha_ingreso: string; periodo_ingreso: string; registrado_por: string; registrado_en: string; resultados: Result[]}
 export type GradeContext = {fecha_ingreso: string | null; puede_registrar: boolean; puede_aprobar: boolean; escala: Scale | null; error_escala: string | null; hoy: string; max_bytes: number; materias: Option[]; periodos: Period[]}
 type Pending = {token: string; materia_token: string; periodo_token: string; materia: string; periodo: string; responsable: string;
   certificado_revisado: string | null; motivo_sin_equivalencia: string | null; valoracion_token: string | null;
   fecha_seguimiento: string; resultado_token: string | null; aprobado_en: string | null; aprobado_por: string | null}
-type Details = GradeContext & {puede_elegir: boolean; puede_rectificar: boolean; certificados: Certificate[]; pendientes: Pending[]; responsables: Option[]; responsables_valoracion: Option[]}
+type Details = GradeContext & {puede_proponer?: boolean; puede_elegir: boolean; puede_rectificar: boolean; certificados: Certificate[]; pendientes: Pending[]; responsables: Option[]; responsables_valoracion: Option[]}
 export type T = (es: string, en: string) => string
 
 export function Field({label, children}: {label: string; children: ReactNode}) {
@@ -113,17 +117,107 @@ function CertificateForm({data, path, t, saved, cancel}: {data: Details; path: s
   </form>
 }
 
+function TeacherProposal({proposal, path, canReview, t, refresh}: {proposal: Proposal; path: string; canReview: boolean; t: T; refresh: () => Promise<unknown>}) {
+  const [action, setAction] = useState<'devuelta' | 'aprobada' | null>(null)
+  const [reason, setReason] = useState('')
+  const toast = useToast()
+  const review = useMutation({
+    mutationFn: (decision: 'devuelta' | 'aprobada') => api.post(path, {decision, ...(reason.trim() ? {motivo: reason.trim()} : {})}),
+    onSuccess: async (_, decision) => {
+      toast.success(decision === 'aprobada' ? t('Equivalencia aprobada.', 'Equivalence approved.') : t('Propuesta devuelta al docente.', 'Proposal returned to teacher.'))
+      await refresh()
+    },
+    onError: error => {if (error instanceof ApiError && [409, 422].includes(error.status)) void refresh()},
+  })
+  const pending = proposal.estado === 'pendiente'
+  const status = {pendiente: t('Pendiente de aprobación', 'Awaiting approval'), aprobada: t('Aprobada', 'Approved'),
+    devuelta: t('Devuelta', 'Returned'), no_seleccionada: t('No seleccionada', 'Not selected')}[proposal.estado]
+  const approveLabel = proposal.en_comparacion ? t('Elegir esta propuesta', 'Select this proposal') : t('Aprobar propuesta', 'Approve proposal')
+  return <div className='border rounded p-3 my-2'>
+    <strong>{t('Propuesta docente', 'Teacher proposal')} · {status}</strong>
+    <div>{proposal.materia} · {proposal.periodo} · {proposal.categoria ? proposal.categoria + ' · ' : ''}{proposal.valor}</div>
+    {proposal.escala && <small>{proposal.escala.nombre} ({proposal.escala.minimo}–{proposal.escala.maximo})</small>}
+    <p className='mb-1'>{proposal.criterio}</p>
+    <small>{proposal.docente} · {proposal.fecha.slice(0, 10)}</small>
+    {proposal.responsable && <div><small>{proposal.responsable} · {proposal.resuelta_en?.slice(0, 10)}</small></div>}
+    {proposal.motivo && <p className='mb-0'>{proposal.motivo}</p>}
+    {pending && canReview && <fieldset className='mt-2' disabled={review.isPending}>
+      {action ? <form onSubmit={e => {e.preventDefault(); if (reason.trim()) review.mutate(action)}}>
+        <label className='form-label d-block'>{action === 'aprobada' ? t('Motivo de la elección', 'Reason for selection') : t('Motivo de devolución', 'Reason for return')}
+          <textarea required maxLength={1500} className='form-control' value={reason} onChange={e => setReason(e.target.value)}/></label>
+        <button className='btn btn-sm btn-light' type='button' onClick={() => {setReason(''); setAction(null)}}>{t('Cancelar', 'Cancel')}</button>
+        <button className='btn btn-sm btn-primary ms-2' disabled={!reason.trim()}>{action === 'aprobada' ? t('Confirmar elección', 'Confirm selection') : t('Devolver al docente', 'Return to teacher')}</button>
+      </form> : <div className='d-flex gap-2 flex-wrap'>
+        <button type='button' className='btn btn-sm btn-primary' onClick={() => proposal.en_comparacion ? setAction('aprobada') : review.mutate('aprobada')}>{approveLabel}</button>
+        <button type='button' className='btn btn-sm btn-light' onClick={() => setAction('devuelta')}>{t('Solicitar ajuste', 'Request changes')}</button>
+      </div>}
+    </fieldset>}
+    {review.error && <p className='text-danger mb-0' role='alert'>{review.error.message}</p>}
+  </div>
+}
+
+function DistributeArea({result, certificate, data, path, t, refresh}: {result: Result; certificate: Certificate; data: Details; path: string; t: T; refresh: () => Promise<unknown>}) {
+  const [open, setOpen] = useState(false)
+  const linked = data.pendientes.find(p => p.resultado_token === result.token)
+  const proposals = result.propuestas ?? []
+  const previous = proposals[proposals.length - 1]
+  const fixedSubject = result.materia_token ?? linked?.materia_token ?? previous?.materia_token
+  const fixedPeriod = result.periodo_token ?? linked?.periodo_token ?? previous?.periodo_token
+  const [selected, setSelected] = useState<string[]>(fixedSubject ? [fixedSubject] : [])
+  const [period, setPeriod] = useState(fixedPeriod ?? '')
+  const periods = data.periodos.filter(p => p.hasta < certificate.fecha_ingreso && (!fixedPeriod || p.token === fixedPeriod))
+  const toast = useToast()
+  const save = useMutation({mutationFn: () => api.post(path + '/' + result.token + '/distribucion', {materias: selected, periodo_token: period}),
+    onSuccess: async () => {setOpen(false); toast.success(t('Materias vinculadas al certificado.', 'Subjects linked to the certificate.')); await refresh()},
+    onError: error => {if (error instanceof ApiError && error.status === 409) void refresh()}})
+  if (!periods.length || data.materias.length < 2) return null
+  if (!open) return <button type='button' className='btn btn-sm btn-light-primary mt-2' onClick={() => setOpen(true)}>{t('Distribuir área por materias', 'Map area to subjects')}</button>
+  return <form className='border rounded p-3 mt-2' onSubmit={e => {e.preventDefault(); if (selected.length >= 2 && period && !save.isPending) save.mutate()}}>
+    <fieldset disabled={save.isPending}>
+      <legend className='fs-6'>{t('Materias que corresponden al área', 'Subjects covered by this area')}</legend>
+      <label className='form-label'>{t('Periodo de destino', 'Destination term')}
+        <select className='form-select' required value={period} onChange={e => setPeriod(e.target.value)} disabled={!!fixedPeriod}>
+          <option value=''>{t('Selecciona', 'Select')}</option>{periods.map(p => <option key={p.token} value={p.token}>{p.nombre}</option>)}</select></label>
+      <p className='form-text'>{t('Selecciona al menos dos materias. Cada una requiere su propia aprobación.', 'Select at least two subjects. Each requires its own approval.')}</p>
+      <div className='d-flex flex-wrap gap-3'>{data.materias.map(m => <label className='d-flex align-items-center gap-2' key={m.token}>
+        <input className='form-check-input' type='checkbox' checked={selected.includes(m.token)} disabled={m.token === fixedSubject}
+          onChange={e => setSelected(e.target.checked ? [...selected, m.token] : selected.filter(s => s !== m.token))}/>{m.nombre}</label>)}</div>
+      {save.error && <p role='alert' className='text-danger mt-2'>{save.error.message}</p>}
+      <div className='d-flex gap-2 mt-3'><button type='button' className='btn btn-sm btn-light' onClick={() => setOpen(false)}>{t('Cancelar', 'Cancel')}</button>
+        <button className='btn btn-sm btn-primary' disabled={selected.length < 2 || !period}>{t('Vincular materias', 'Link subjects')}</button></div>
+    </fieldset></form>
+}
+
+function groupResults(results: Result[]): Result[][] {
+  const groups = new Map<string, Result[]>()
+  for (const result of results) {
+    const key = result.area_token ?? result.token
+    const group = groups.get(key)
+    if (group) group.push(result)
+    else groups.set(key, [result])
+  }
+  return [...groups.values()]
+}
+
 function Approval({result, certificate, data, path, t, refresh}: {result: Result; certificate: Certificate; data: Details; path: string; t: T; refresh: () => Promise<unknown>}) {
   const [editing, setEditing] = useState(false)
   const toast = useToast()
   const scale = data.escala
   const pending = data.pendientes.find(p => p.resultado_token === result.token)
-  const subjects = pending ? data.materias.filter(m => m.token === pending.materia_token) : data.materias
-  const periods = data.periodos.filter(p => p.hasta < certificate.fecha_ingreso && (!pending || p.token === pending.periodo_token))
-  const save = useMutation({mutationFn: (fields: Record<string, FormDataEntryValue>) => api.post(path + '/' + result.token + '/aprobar', {...fields, version_escala: scale?.version}),
+  const proposals = result.propuestas ?? []
+  const open = proposals.filter(p => p.estado === 'pendiente')
+  const fixedSubject = result.materia_token ?? pending?.materia_token ?? open[0]?.materia_token
+  const fixedPeriod = result.periodo_token ?? pending?.periodo_token ?? open[0]?.periodo_token
+  const subjects = data.materias.filter(m => !fixedSubject || m.token === fixedSubject)
+  const periods = data.periodos.filter(p => p.hasta < certificate.fecha_ingreso && (!fixedPeriod || p.token === fixedPeriod))
+  const last = proposals[proposals.length - 1]
+  const proposing = data.puede_proponer === true
+  const save = useMutation({mutationFn: (fields: Record<string, FormDataEntryValue>) =>
+    api.post(path + '/' + result.token + (proposing ? '/proponer' : '/aprobar'), {...fields, version_escala: scale?.version,
+      ...(proposing && last ? {anterior_token: last.token} : {})}),
     onSuccess: async () => {
       setEditing(false)
-      toast.success(t('Equivalencia aprobada.', 'Equivalence approved.'), 'updated')
+      toast.success(proposing ? t('Propuesta enviada a revisión.', 'Proposal submitted for review.') : t('Equivalencia aprobada.', 'Equivalence approved.'), 'updated')
       await refresh()
     },
     onError: error => {if (error instanceof ApiError && error.status === 409) void refresh()},
@@ -137,15 +231,16 @@ function Approval({result, certificate, data, path, t, refresh}: {result: Result
       {result.eleccion && <GradeSourceChoice key={result.eleccion.huella + result.eleccion.version} comparison={result.eleccion} allowed={data.puede_elegir} path={path + '/' + result.token + '/eleccion'} refresh={refresh} t={t}/>}
       <GradeRectification label={t('Rectificar definitiva', 'Correct final grade')} result={result} path={path} allowed={data.puede_rectificar} maxBytes={data.max_bytes} refresh={refresh} t={t}/></div>
   }
+  if (open.length && (!proposing || open.some(p => p.propia))) return null
   if (!editing || !scale) return <div className='d-flex gap-3 align-items-center flex-wrap mt-2'><span>{t('Pendiente de equivalencia', 'Pending equivalence')}</span>
-    {data.puede_aprobar && scale && <button type='button' className='btn btn-sm btn-light-primary' onClick={() => setEditing(true)}>{t('Revisar equivalencia', 'Review equivalence')}</button>}</div>
+    {(data.puede_aprobar || proposing) && scale && <button type='button' className='btn btn-sm btn-light-primary' onClick={() => setEditing(true)}>{open.length ? t('Proponer alternativa', 'Propose alternative') : proposing ? t('Proponer equivalencia', 'Propose equivalence') : t('Revisar equivalencia', 'Review equivalence')}</button>}</div>
   return <form className='mt-3' onSubmit={e => {e.preventDefault(); if (!save.isPending) save.mutate(Object.fromEntries(new FormData(e.currentTarget)))}}>
     <fieldset disabled={save.isPending}><div className='row g-3'>
-      <Field label={t('Materia del colegio', 'Local subject')}><select name='materia_token' className='form-select' required defaultValue={pending?.materia_token ?? ''}><option value=''>{t('Selecciona', 'Select')}</option>
+      <Field label={t('Materia del colegio', 'Local subject')}><select name='materia_token' className='form-select' required defaultValue={fixedSubject ?? (proposing ? subjects[0]?.token : '')}>{!fixedSubject && <option value=''>{t('Selecciona', 'Select')}</option>}
         {subjects.map(m => <option key={m.token} value={m.token}>{m.nombre}</option>)}</select></Field>
-      <Field label={t('Periodo reconocido', 'Recognized period')}><select name='periodo_token' className='form-select' required defaultValue={pending?.periodo_token ?? ''}><option value=''>{t('Selecciona', 'Select')}</option>
+      <Field label={t('Periodo reconocido', 'Recognized period')}><select name='periodo_token' className='form-select' required defaultValue={fixedPeriod ?? ''}>{!fixedPeriod && <option value=''>{t('Selecciona', 'Select')}</option>}
         {periods.map(p => <option key={p.token} value={p.token}>{p.nombre}</option>)}</select></Field>
-      <Field label={t('Definitiva reconocida', 'Recognized grade') + ' · ' + scale.nombre}>{scale.opciones.length ?
+      <Field label={(proposing ? t('Definitiva propuesta', 'Proposed grade') : t('Definitiva reconocida', 'Recognized grade')) + ' · ' + scale.nombre}>{scale.opciones.length ?
         <select name='opcion_token' className='form-select' required defaultValue=''><option value=''>{t('Selecciona', 'Select')}</option>{scale.opciones.map(o => <option key={o.token} value={o.token}>{o.nombre}</option>)}</select>
         : <input name='valor' className='form-control' type='number' step={10 ** -scale.decimales} min={scale.minimo} max={scale.maximo} placeholder={scale.minimo + ' – ' + scale.maximo} required/>}</Field>
       </div>
@@ -155,25 +250,25 @@ function Approval({result, certificate, data, path, t, refresh}: {result: Result
       {!periods.length && <p role='status'>{t('No hay periodos locales anteriores al ingreso.', 'There are no local periods before entry.')}</p>}
       {save.error && <p className='text-danger' role='alert'>{save.error.message}</p>}
       <div className='d-flex gap-2 flex-wrap'><button type='button' className='btn btn-sm btn-light' onClick={() => setEditing(false)}>{t('Cancelar', 'Cancel')}</button>
-        <button className='btn btn-sm btn-primary' type='submit' disabled={save.isPending || !periods.length || !data.materias.length}>{t('Aprobar equivalencia', 'Approve equivalence')}</button></div>
+        <button className='btn btn-sm btn-primary' type='submit' disabled={save.isPending || !periods.length || !data.materias.length}>{proposing ? t('Enviar propuesta', 'Submit proposal') : t('Aprobar equivalencia', 'Approve equivalence')}</button></div>
     </fieldset>
   </form>
 }
 
-export function ExternalGrades({token}: {token: string}) {
+export function ExternalGrades({token, assignment}: {token: string; assignment?: string}) {
   const en = useIntl().locale.startsWith('en')
   const t: T = (es, english) => en ? english : es
   const scope = useEnrollmentScope()
   const cache = useQueryClient()
   const toast = useToast()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!assignment)
   const [form, setForm] = useState<string | null>(null)
-  const path = '/matriculas/' + encodeURIComponent(token) + '/definitivas-externas'
-  const query = useQuery({queryKey: ['matriculas', scope, 'definitivas-externas', token], enabled: open, queryFn: () => api.get<Details>(path)})
+  const path = '/matriculas/' + encodeURIComponent(token) + (assignment ? '/docencia/' + encodeURIComponent(assignment) : '') + '/definitivas-externas'
+  const query = useQuery({queryKey: ['matriculas', scope, 'definitivas-externas', token, assignment ?? 'expediente'], enabled: open, queryFn: () => api.get<Details>(path)})
   const data = query.data
   const tracking = data?.pendientes.filter(p => !p.certificado_revisado) ?? []
   const refresh = () => Promise.all([query.refetch(), ...['evaluacion','boletines','anos-lectivos'].map(k => cache.invalidateQueries({queryKey: [k]})), cache.invalidateQueries({queryKey: ['matriculas', scope, 'valoraciones-ingreso', token]})])
-  return <section className='border-top mt-5 pt-4'><button type='button' className='btn btn-light-primary' aria-expanded={open} onClick={() => setOpen(!open)}>{t('Definitivas de otro colegio', 'Prior school grades')}</button>
+  return <section className='border-top mt-5 pt-4'>{!assignment && <button type='button' className='btn btn-light-primary' aria-expanded={open} onClick={() => setOpen(!open)}>{t('Definitivas de otro colegio', 'Prior school grades')}</button>}
     {open && <div className='mt-3'>
       {query.isPending && <p role='status'>{t('Cargando resultados…', 'Loading results…')}</p>}
       {query.error && <p role='alert'>{query.error.message}</p>}
@@ -192,15 +287,21 @@ export function ExternalGrades({token}: {token: string}) {
         {form === 'certificate' && data.puede_registrar && <CertificateForm data={data} path={path} t={t} cancel={() => setForm(null)} saved={() => {
           setForm(null); toast.success(t('Certificado registrado.', 'Certificate registered.')); void refresh()
         }}/>}
-        {data.error_escala && data.puede_aprobar && <p className='alert alert-warning mt-3'>{data.error_escala}</p>}
+        {data.error_escala && (data.puede_aprobar || data.puede_proponer) && <p className='alert alert-warning mt-3'>{data.error_escala}</p>}
         {data.certificados.map(c => <article key={c.archivo_token} className='border rounded p-4 mt-4 text-break'>
           <div className='d-flex flex-wrap align-items-center justify-content-between gap-2'><h4>{c.colegio_origen} · {c.grado_origen}</h4>
             <a href={'/api' + path + '/certificados/' + c.archivo_token} download className='btn btn-light btn-sm'>{c.archivo_nombre}</a></div>
           <p>{t('Ingreso', 'Entry')} · {c.periodo_ingreso} · {c.fecha_ingreso}<br/>{t('Escala de origen', 'Original scale')} · {c.escala_origen}<br/>
             {t('Registrado por', 'Recorded by')} {c.registrado_por} · {c.registrado_en.slice(0,10)}</p>
-          {c.resultados.map(r => <div className='border-top py-3' key={r.token}>
-            <b>{r.materia_origen} · {r.periodo_origen} · {r.valor_original}</b><div>{r.desde} – {r.hasta}</div>
-            <Approval result={r} certificate={c} path={path} data={data} refresh={refresh} t={t}/>
+          {groupResults(c.resultados).map(group => <div className='border-top py-3' key={group[0].area_token ?? group[0].token}>
+            <b>{group[0].materia_origen} · {group[0].periodo_origen} · {group[0].valor_original}</b><div>{group[0].desde} – {group[0].hasta}</div>
+            {!group[0].area_token && data.puede_aprobar && <DistributeArea result={group[0]} certificate={c} path={path} data={data} refresh={refresh} t={t}/>}
+            {group.map(r => <div key={r.token} className={r.area_token ? 'border rounded p-3 mt-2' : undefined}>
+              {r.area_token && <h5>{r.materia_destino} · {data.periodos.find(p => p.token === r.periodo_token)?.nombre}</h5>}
+              {r.propuestas?.map(p => <TeacherProposal key={p.token} proposal={p} path={path + '/' + r.token + '/propuestas/' + p.token}
+                canReview={data.puede_aprobar && !r.propuestas?.some(candidate => candidate.propia)} refresh={refresh} t={t}/>)}
+              <Approval result={r} certificate={c} path={path} data={data} refresh={refresh} t={t}/>
+            </div>)}
           </div>)}
           {data.pendientes.filter(p => p.certificado_revisado === c.archivo_token).map(p => <div className='border-top py-3' key={p.token}>
             <strong>{p.materia} · {p.periodo} · {p.aprobado_en ? t('Valoración aprobada', 'Assessment approved')

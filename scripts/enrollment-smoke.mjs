@@ -82,7 +82,7 @@ function mailFixture(user, writes) {
     state: (state, expires = null) => {Object.assign(latest(), {estado: state, vence_en: expires})}}
 }
 
-export function enrollmentFixture(user, {modern = false, earlyPromotion = false} = {}) {
+export function enrollmentFixture(user, {modern = false, finalCertificate = false, earlyPromotion = false} = {}) {
   user.permissions.push('config.correo', 'academico.configurar')
   user.permissions.push(...['ver','configurar','revisar','decidir','cambiar_grado','asignar','correos.revisar'].map(p => `ingreso.${p}`))
   const token = 'E'.repeat(24), application = 'S'.repeat(24), grade = 'G'.repeat(24), group = 'Q'.repeat(24)
@@ -135,6 +135,10 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
   const recordPath = '/api/matriculas/' + 'M'.repeat(24)
   const externalPath = recordPath + '/definitivas-externas'
   const assessmentPath = recordPath + '/valoraciones-ingreso'
+  const internalPath = recordPath + '/equivalencias-internas'
+  const internalTarget = {token: 'I'.repeat(24), materia: 'Lenguaje', periodo: 'Primero',
+    origenes: [{token: 'L'.repeat(24), nombre: 'Lengua Castellana', valor: '4.0', huella: 'e'.repeat(64)}]}
+  const internalHistory = []
   const closedPath = recordPath + '/autorizaciones-cierre'
   const closedGrants = []
   const assessments = []
@@ -166,6 +170,8 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
       evidencias: [evidence('Taller', '2026-07-15', '3', '20'), evidence('Problemas', '2026-08-14', '5', '30')]},
     {grupo: secondB.nombre, desde: '2026-08-15', hasta: '2026-09-30', subtotal: '3.5',
       evidencias: [evidence('Laboratorio', '2026-08-15', '4', '60'), evidence('Sustentación', '2026-09-05', '2', '20')]}]}
+  const studyCertificates = []
+  const finalCertificates = []
   const currentGroup = () => trajectory.movimientos[0]?.destino ?? originGroup
   if (earlyPromotion) trajectory.promocion_anticipada = {expedientes: [], destinos: [destination], puede_recomendar: true,
     puede_decidir: true, firmante_previsto: 'Lucía Torres', primer_periodo_abierto: true, inicio_periodo: '2026-01-15', hoy: '2026-03-20'}
@@ -181,10 +187,11 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
     if (req.method === 'GET') {
       if (url.pathname === '/api/ingreso-publico/indicativos') return reply(contactOptions)
       if (url.pathname === '/api/matriculas') return reply({data: [{token: 'M'.repeat(24), nombre: 'Ana Pruebas', email: app.email, estado: 'activa', grupo: currentGroup(), sede: 'Principal', convocatoria: campaign.nombre, origen: 'enlace'}],
-        page: 1, last_page: 1, total: 1, ano_token: campaign.ano_token, anos: [{token: campaign.ano_token, nombre: '2027', estado: 'en_curso'}],
+        page: 1, last_page: 1, total: 1, ano_token: campaign.ano_token, anos: [{token: campaign.ano_token, nombre: '2027', estado: finalCertificate ? 'cerrado' : 'en_curso'}],
         grupos: [{token: group, grado_token: grade, nombre: 'Primero / 01A', sede: 'Principal', estado: 'activo'}], campanas: [presentCampaign()], correo_operativo: true})
       if (url.pathname === '/api/matriculas/geografia') return reply({departamentos: [{codigo: '41', nombre: 'HUILA', municipios: [{codigo: '41001', nombre: 'NEIVA'}]}]})
       if (url.pathname === externalPath) return reply(externalGrades)
+      if (url.pathname === internalPath) return reply({destinos: internalHistory.length ? [] : [internalTarget], historial: internalHistory})
       if (url.pathname === consolidationPath) return reply({puede_asignar_apoyo: true, puede_aprobar: true, casos: [split]})
       if (url.pathname === assessmentPath) return reply({...externalGrades, fecha_ingreso: assessments[0]?.fecha_ingreso ?? '2026-07-10',
         materias: [{token:'L'.repeat(24), nombre:'Lengua castellana'}, ...(trajectory.tiene_resultados_traslado ? transferSubjects : [chemistry])],
@@ -192,7 +199,10 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
         traslados: trajectory.tiene_resultados_traslado ? transferRows : [], antecedentes: [], valoraciones: assessments})
       if (url.pathname === closedPath) return reply({...externalGrades, puede_autorizar: true, responsables: owners, responsables_rectificacion: owners,
         periodos: externalGrades.periodos.slice(0, 2), autorizaciones: closedGrants})
-      if (url.pathname === recordPath) return reply({data: {nombre: 'Ana Pruebas', email: app.email, grupo: currentGroup(), sede: 'Principal', datos: app.datos, documentos: app.documentos, trayectoria: trajectory, ver_autorizaciones_cierre: true, ver_consolidaciones: currentGroup() === secondB.nombre, ver_definitivas_externas: true, ver_valoraciones_ingreso: true}})
+      if (url.pathname === recordPath) return reply({data: {nombre: 'Ana Pruebas', email: app.email, grupo: currentGroup(), sede: 'Principal', datos: app.datos, documentos: app.documentos, trayectoria: trajectory,
+        ver_equivalencias_internas: trajectory.tiene_resultados_traslado,
+        certificados_finales: finalCertificate ? {puede_emitir: !finalCertificates.length, emitidas: finalCertificates, version: 1, firmante: 'Rectoría'} : null,
+        constancias_estudio: earlyPromotion ? {puede_emitir: !studyCertificates.some(doc => doc.version === trajectory.version), firmante: 'Lucía Torres', emitidas: studyCertificates} : null, ver_autorizaciones_cierre: true, ver_consolidaciones: currentGroup() === secondB.nombre, ver_definitivas_externas: true, ver_valoraciones_ingreso: true}})
       if (url.pathname === recordPath + '/notas-de-actividades') return reply({data: [{materia: 'Matemáticas', actividad: 'Taller de sumas',
         periodo: 'Primer periodo', grado: 'Primero', grupo: '01A', fecha: '2026-03-13', valor: '4.0', categoria: null}], hay_mas: false})
       if (url.pathname === '/api/ingreso-publico/ubicaciones') return reply({data: [{codigo: '41', nombre: 'HUILA', municipios: [{codigo: '41001', nombre: 'NEIVA'}]}, {codigo: '05', nombre: 'ANTIOQUIA', municipios: [{codigo: '05001', nombre: 'MEDELLÍN'}]}]})
@@ -210,11 +220,32 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
     let body = ''; req.on('data', c => {body += c}); req.on('end', async () => {
       const upload = (req.headers['content-type'] ?? '').startsWith('multipart/form-data')
       const d = body && !upload ? JSON.parse(body) : {}; writes.push({path: url.pathname, data: d, csrf: req.headers['x-csrf-token']})
+      if (url.pathname === internalPath + '/' + internalTarget.token) {
+        assert.deepEqual(d, {origen_token: internalTarget.origenes[0].token, huella: internalTarget.origenes[0].huella, motivo: 'Coinciden las competencias de lectura.'})
+        internalHistory.push({traslado: internalTarget.token, origen: 'Lengua Castellana', destino: 'Lenguaje', periodo: 'Primero',
+          valor: '4.0', motivo: d.motivo, responsable: 'Rectoría', fecha: '2026-11-24'})
+        return reply(null, 204)
+      }
       if (url.pathname === reviewPath + '/' + 'r'.repeat(24)) {
         assert.deepEqual(d, {decision: 'confirmar', motivo: 'Ana confirmó la admisión.', intento: 1})
         const item = review.pendientes.pop()
         review.historial.push({...item, ...d, tipo_aviso: item.tipo, responsable: 'Rectoría'})
         return reply({decision: d.decision})
+      }
+      if (finalCertificate && url.pathname === recordPath + '/certificados-finales') {
+        assert.equal(req.method, 'POST')
+        assert.equal(req.headers['x-csrf-token'], 'smoke-csrf')
+        assert.deepEqual(d, {version: 1})
+        finalCertificates.push({token: 'F'.repeat(24), numero: 'CF-000001', grado: 'Primero', grupo: 'A', fecha_expedicion: '2027-12-20', firmante: 'Rectoría'})
+        return reply(null, 204)
+      }
+      if (earlyPromotion && url.pathname === recordPath + '/constancias-estudio') {
+        assert.equal(req.method, 'POST')
+        assert.equal(req.headers['x-csrf-token'], 'smoke-csrf')
+        assert.equal(d.version, trajectory.version)
+        studyCertificates.unshift({token: 'S'.repeat(24), numero: 'CE-000001', grado: 'Primero', grupo: '01A',
+          version: d.version, fecha_expedicion: '2026-03-20', firmante: 'Lucía Torres'})
+        return reply(null, 204)
       }
       const promotionPath = recordPath + '/promociones-anticipadas'
       if (earlyPromotion && url.pathname.startsWith(promotionPath)) {
@@ -545,10 +576,10 @@ export function enrollmentFixture(user, {modern = false, earlyPromotion = false}
       reply({ok:true})
     })
   }
-  return {middleware, writes, token, mail, app, settings, catalog, user, split, failSubmission: () => {rejectNextSubmission = true}}
+  return {middleware, writes, token, mail, app, settings, catalog, user, split, externalGrades, failSubmission: () => {rejectNextSubmission = true}}
 }
 
-export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, until, screenshot, command, fixture, errors, apiReads, earlyPromotion = false, summaryOnly = false}) {
+export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, until, screenshot, command, fixture, errors, apiReads, finalCertificate = false, earlyPromotion = false, summaryOnly = false}) {
   const navigate = async (route, text) => {
     const previous = await evaluate('performance.timeOrigin')
     await navigatePage(route, text)
@@ -565,9 +596,30 @@ export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, unti
     return evaluate(`${button}.click()`)
   }
   const fill = (id, value) => evaluate(`(()=>{const el=document.getElementById(${JSON.stringify(id)}); const proto=el.tagName==='SELECT'?HTMLSelectElement.prototype:el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`)
+  if (finalCertificate) {
+    await navigate('/admisiones/matriculas', 'Estudiantes matriculados')
+    await click('Ver ficha')
+    await click('Emitir certificado final de notas')
+    const link = 'a[aria-label="Descargar CF-000001 (PDF)"]'
+    await until(`!!document.querySelector('${link}') && !document.body.innerText.includes('Emitir certificado final de notas')`)
+    await navigate('/admisiones/matriculas', 'Estudiantes matriculados')
+    await click('Ver ficha')
+    await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true})
+    await until(`!!document.querySelector('${link}')`)
+    assert.equal(await evaluate(`document.querySelector('${link}').getAttribute('href')`),
+      '/api/matriculas/' + 'M'.repeat(24) + '/certificados-finales/' + 'F'.repeat(24) + '/pdf')
+    assert.ok(await evaluate(`document.querySelector('${link}').getBoundingClientRect().right <= window.innerWidth + 1`))
+    assert.deepEqual(errors, [])
+    console.log('Certificado final de Ana emitido desde la ficha. Descarga disponible al recargar y en móvil.')
+    return
+  }
   if (earlyPromotion) {
     await navigate('/admisiones/matriculas', 'Estudiantes matriculados')
     await click('Ver ficha')
+    await click('Emitir constancia de estudio')
+    await until("document.querySelector('a[aria-label=\"Descargar CE-000001 (PDF)\"]') && !document.body.innerText.includes('Emitir constancia de estudio')")
+    assert.equal(await evaluate("document.querySelector('a[aria-label=\"Descargar CE-000001 (PDF)\"]').getAttribute('href')"),
+      '/api/matriculas/' + 'M'.repeat(24) + '/constancias-estudio/' + 'S'.repeat(24) + '/pdf')
     await click('Registrar recomendación')
     const field = (name, value) => evaluate(`document.querySelector('#early-title').closest('section').querySelector('[name="${name}"]').value=${JSON.stringify(value)}`)
     const file = name => evaluate(`(()=>{const transfer=new DataTransfer(); transfer.items.add(new File(['%PDF-1.4 prueba'], '${name}.pdf',{type:'application/pdf'})); document.querySelector('[name="${name}"]').files=transfer.files})()`)
@@ -591,12 +643,18 @@ export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, unti
     await navigate('/admisiones/matriculas', 'Estudiantes matriculados')
     await until("document.body.innerText.includes('Segundo / 02A')")
     await click('Ver ficha')
-    await until("document.body.innerText.includes('Descargar constancia PDF')")
+    await until("document.body.innerText.includes('Descargar constancia PDF') && document.body.innerText.includes('Emitir constancia de estudio') && document.body.innerText.includes('CE-000001')")
     assert.equal(await evaluate("document.querySelector('a[href$=\"/constancia/pdf\"]')?.getAttribute('href')"),
       '/api/matriculas/' + 'M'.repeat(24) + '/promociones-anticipadas/' + 'P'.repeat(24) + '/constancia/pdf')
     assert.equal(await evaluate("document.body.innerText.includes('Emitir constancia PDF')"), false)
+    await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true})
+    await until("document.querySelector('section[aria-labelledby=\"study-certificates\"] a')?.getBoundingClientRect().width > 0")
+    assert.ok(await evaluate(`(() => {
+      const section = document.querySelector('section[aria-labelledby="study-certificates"]')
+      return section.scrollWidth <= section.clientWidth + 1 && section.querySelector('a').getBoundingClientRect().right <= window.innerWidth + 1
+    })()`), 'La descarga de la constancia debe caber en la ficha móvil.')
     assert.deepEqual(errors, [])
-    console.log('Ana figura en Segundo y conserva Matemáticas de Primero. La ficha emite la constancia con firmante y conserva el enlace al PDF después de recargar.')
+    console.log('La ficha emite las constancias de estudio y promoción y conserva sus descargas al recargar. El PDF de estudio se puede descargar en móvil.')
     return
   }
   if (summaryOnly) {
@@ -712,7 +770,7 @@ export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, unti
   await screenshot('matriculas-institucionales-mobile', true)
   await command('Emulation.setDeviceMetricsOverride', {width:1440,height:1000,deviceScaleFactor:1,mobile:false})
   fixture.user.permissions = fixture.user.permissions.filter(p => p !== 'ingreso.configurar')
-  await navigate('/ajustes-institucionales/matriculas', 'eCommerce Dashboard')
+  await navigate('/ajustes-institucionales/matriculas', 'Próximos eventos')
   assert.ok(await evaluate(`!document.querySelector('[data-testid="enrollment-settings-card"]') && !document.querySelector('a[href="/ajustes-institucionales/matriculas"]')`))
   fixture.user.permissions.push('ingreso.configurar')
   await navigate('/ajustes-institucionales/correo','Conexión de correo electrónico')
@@ -745,7 +803,7 @@ export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, unti
   }
   const platform = async () => {
     fixture.mail.actor('superadmin')
-    await navigate('/dashboard', 'eCommerce Dashboard')
+    await navigate('/dashboard', 'La plataforma en cifras')
     await until(`document.querySelector('[data-testid="school-mail-notification"]')?.getAttribute('aria-label').includes('1 pendientes')`)
     await evaluate(`document.querySelector('[data-testid="school-mail-notification"]').click()`)
     await until(`location.pathname === '/configuracion/correo-solicitudes' && !!document.querySelector('[data-testid="mail-request-row"]')`)
@@ -829,13 +887,13 @@ export async function runEnrollmentSmoke({navigate: navigatePage, evaluate, unti
   await click('Actualizar estado'); await until(`!!document.getElementById('school-mail-email')`)
   fixture.mail.state('aprobada', new Date(Date.now() + 1800).toISOString())
   await click('Actualizar estado'); await until(`document.body.innerText.includes('Vencida') && !document.getElementById('school-mail-email')`)
-  fixture.mail.actor('secretaria'); await navigate('/ajustes-institucionales/correo', 'eCommerce Dashboard')
+  fixture.mail.actor('secretaria'); await navigate('/ajustes-institucionales/correo', 'Próximos eventos')
   assert.ok(await evaluate(`location.pathname === '/dashboard' && !document.getElementById('school-mail-email') && !document.querySelector('a[href="/ajustes-institucionales/correo"]')`), 'Delegated config.correo grants no mail route, tab or link')
-  await navigate('/configuracion/correo-solicitudes', 'eCommerce Dashboard')
+  await navigate('/configuracion/correo-solicitudes', 'Próximos eventos')
   assert.ok(await evaluate(`location.pathname==='/dashboard' && !document.querySelector('[data-testid="school-mail-notification"]')`))
   fixture.mail.actor('superadmin'); fixture.mail.impersonate({slug:'otro-colegio', name:'Otro colegio', channel_token:'x'.repeat(24)})
   const readsBefore = fixture.mail.reads.length
-  await navigate('/configuracion/correo-solicitudes', 'eCommerce Dashboard')
+  await navigate('/configuracion/correo-solicitudes', 'Próximos eventos')
   assert.ok(await evaluate(`location.pathname==='/dashboard' && !document.querySelector('[data-testid="school-mail-notification"]')`))
   assert.ok(!fixture.mail.reads.slice(readsBefore).some(path=>path.startsWith('/api/platform/correo-solicitudes')), 'No central mail reads while impersonating')
   fixture.mail.impersonate(null); await rector()

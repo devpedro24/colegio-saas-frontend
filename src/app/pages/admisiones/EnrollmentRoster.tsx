@@ -9,8 +9,10 @@ import type {Campaign, StudentData, DocumentVersion} from './ingreso.types'
 import {useEnrollmentScope} from './enrollmentSettings.api'
 import {IntakeIcon} from './IntakeUI'
 import {EnrollmentTrajectory, type Trajectory} from './EnrollmentTrajectory'
+import {EnrollmentCertificates, type EnrollmentCertificateData} from './EnrollmentCertificates'
 import {SplitPeriodGrades} from './SplitPeriodGrades'
 import {EntryAssessments} from './EntryAssessments'
+import {InternalEquivalences} from './InternalEquivalences'
 import {ClosedGradeAuthorizations} from './ClosedGradeAuthorizations'
 import {ExternalGrades} from './ExternalGrades'
 import {birthDateError, schoolDate} from './enrollmentAge'
@@ -106,7 +108,7 @@ function StudentFile({token, onClose}: {token: string; onClose: () => void}) {
   const intl = useIntl()
   const en = intl.locale.startsWith('en')
   const scope = useEnrollmentScope()
-  const query = useQuery({queryKey: ['matriculas', scope, 'ficha', token], queryFn: () => api.get<{data: Row & {datos: StudentData; documentos: DocumentVersion[]; trayectoria: Trajectory; ver_definitivas_externas: boolean; ver_valoraciones_ingreso: boolean; ver_autorizaciones_cierre?: boolean; ver_consolidaciones?: boolean}}>(`/matriculas/${encodeURIComponent(token)}`)})
+  const query = useQuery({queryKey: ['matriculas', scope, 'ficha', token], queryFn: () => api.get<{data: Row & {datos: StudentData; documentos: DocumentVersion[]; trayectoria: Trajectory; constancias_estudio?: EnrollmentCertificateData | null; certificados_finales?: (EnrollmentCertificateData & {version: number | null}) | null; ver_definitivas_externas: boolean; ver_valoraciones_ingreso: boolean; ver_autorizaciones_cierre?: boolean; ver_consolidaciones?: boolean; ver_equivalencias_internas?: boolean}}>(`/matriculas/${encodeURIComponent(token)}`)})
   const item = query.data?.data
   const labels: Record<string, string> = en ? {primer_nombre: 'First name', segundo_nombre: 'Middle name', primer_apellido: 'First surname', segundo_apellido: 'Second surname', nacimiento: 'Birth date', tipo_documento: 'Document type', numero_documento: 'Document number', telefono: 'Phone', direccion: 'Address', pais: 'Country', departamento: 'Department', municipio: 'Municipality'}
     : {primer_nombre: 'Primer nombre', segundo_nombre: 'Segundo nombre', primer_apellido: 'Primer apellido', segundo_apellido: 'Segundo apellido', nacimiento: 'Nacimiento', tipo_documento: 'Tipo de documento', numero_documento: 'Documento', telefono: 'Celular', direccion: 'Dirección', pais: 'País', departamento: 'Departamento', municipio: 'Municipio'}
@@ -116,8 +118,11 @@ function StudentFile({token, onClose}: {token: string; onClose: () => void}) {
       {Object.entries(item.datos.adicionales ?? {}).map(([key, value]) => <p key={key}><strong>{key.replace(/_/g, ' ')}</strong>: {value}</p>)}
       <div className='d-flex flex-wrap gap-3'>{item.documentos.filter(doc => doc.estado !== 'retirado').map(doc => <a key={doc.url_token} className='btn btn-light-primary btn-sm' target='_blank' rel='noreferrer'
         href={`/api/matriculas/${encodeURIComponent(token)}/documentos/${encodeURIComponent(doc.url_token)}`}>{doc.nombre} · v{doc.version}</a>)}</div>
+      {item.constancias_estudio && <EnrollmentCertificates kind='study' key={'constancias-' + token} token={token} version={item.trayectoria.version} data={item.constancias_estudio} />}
+      {item.certificados_finales && <EnrollmentCertificates kind='final' key={'final-' + token} token={token} version={item.certificados_finales.version} data={item.certificados_finales} />}
       {item.trayectoria && <EnrollmentTrajectory key={token} token={token} trajectory={item.trayectoria} />}
       {item.ver_consolidaciones && <SplitPeriodGrades key={'tramos-' + token} token={token}/>}
+      {item.ver_equivalencias_internas && <InternalEquivalences key={'internas-' + token} token={token}/>}
       {item.ver_autorizaciones_cierre && <ClosedGradeAuthorizations key={'cierre-' + token} token={token}/>}
       {item.ver_definitivas_externas && <ExternalGrades key={'externas-' + token} token={token} />}
       {item.ver_valoraciones_ingreso && <EntryAssessments key={'valoraciones-' + token} token={token} hasTransfer={item.trayectoria?.tiene_resultados_traslado} />}</>}

@@ -420,7 +420,7 @@ function PublicIntake({renewalToken}: {renewalToken?: string}) {
     return (
       <div className='intake-next intake-public-form'>
         <header className='intake-public-brand'>
-          <Link to={renewalToken ? '/dashboard' : '/auth'}>
+          <Link to={renewalToken ? '/account/overview' : '/auth'}>
             <img src='/api/branding/logo' alt='' />
             <span>
               {catalog.data?.colegio}
@@ -434,7 +434,7 @@ function PublicIntake({renewalToken}: {renewalToken?: string}) {
             onClick={() =>
               void run(async () => {
                 await saveDraft()
-                if (renewalToken) { navigate('/dashboard'); return }
+                if (renewalToken) { navigate('/account/overview'); return }
                 await api.post('/ingreso-publico/salir', {})
                 setApplication(undefined)
                 setData(emptyData())
@@ -781,7 +781,7 @@ function PublicIntake({renewalToken}: {renewalToken?: string}) {
     )
   if (renewalToken) return <main className='container py-8' aria-live='polite'>
     {errorNotice || (spanish ? 'Cargando tu trámite…' : 'Loading your application…')}
-    <Link className='d-block mt-3' to='/dashboard'>{spanish ? 'Volver a mi cuenta' : 'Back to my account'}</Link>
+    <Link className='d-block mt-3' to='/account/overview'>{spanish ? 'Volver a mi cuenta' : 'Back to my account'}</Link>
   </main>
   return (
     <div className='intake-next intake-public-entry'>

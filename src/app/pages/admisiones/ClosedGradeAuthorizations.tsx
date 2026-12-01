@@ -9,7 +9,7 @@ import {useEnrollmentScope} from './enrollmentSettings.api'
 type Option = {token: string; nombre: string}
 type Grant = {token: string; materia: string; periodo: string; responsable: string; autorizado_por: string; autorizado_en: string;
   materia_token: string; periodo_token: string; vigente: string | null; version: number | null;
-  es_rectificacion: boolean; puede_autorizar_rectificacion: boolean; escala_rectificacion: Omit<NonNullable<GradeContext['escala']>, 'version'> | null;
+  es_rectificacion: boolean; incluye_recuperacion?: boolean; puede_autorizar_rectificacion: boolean; escala_rectificacion: Omit<NonNullable<GradeContext['escala']>, 'version'> | null;
   motivo: string; anterior: string | null; registrada: string | null; aprobado_en: string | null; revocado_en: string | null;
   archivo_token: string; archivo_nombre: string; puede_revocar: boolean; puede_registrar: boolean}
 type Details = Pick<GradeContext, 'escala' | 'error_escala' | 'materias' | 'max_bytes'> & {
@@ -98,6 +98,7 @@ export function ClosedGradeAuthorizations({token}: {token: string}) {
           <small className='d-block'>{t('Autorizó', 'Authorized by')} · {row.autorizado_por} · {row.autorizado_en.slice(0,10)}</small>
           <small className='d-block'>{t('Responsable del registro', 'Grade entry by')} · {row.responsable}{row.aprobado_en && ' · ' + row.aprobado_en.slice(0,10)}</small>
           {row.anterior != null && <small>{t('Definitiva anterior', 'Previous final grade')} · {row.anterior}</small>}
+          {row.incluye_recuperacion && row.puede_registrar && <p className='mb-1'>{t('Al registrar la definitiva, la recuperación anterior quedará en el historial.', 'Recording the final grade will archive the previous recovery.')}</p>}
           <p className='my-2'>{row.motivo}</p><a href={'/api' + path + '/soportes/' + row.archivo_token} download>{row.archivo_nombre}</a>
           {!action && <div className='d-flex gap-2 mt-2'>
             {row.puede_autorizar_rectificacion && <button className='btn btn-sm btn-light-primary' onClick={() => edit({kind: 'grant', request: crypto.randomUUID(), target: row})}>{t('Autorizar rectificación', 'Authorize correction')}</button>}

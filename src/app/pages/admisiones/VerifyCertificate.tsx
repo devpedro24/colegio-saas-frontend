@@ -20,7 +20,7 @@ export default function VerifyCertificate() {
       const response = await fetch('/api/constancias/verificar', {method: 'POST', credentials: 'omit',
         headers: {Accept: 'application/json', 'Content-Type': 'application/json'}, body: JSON.stringify({codigo: value}), signal: request.signal})
       if (!response.ok) {
-        const message = response.status === 404 ? 'Este colegio no tiene una constancia registrada con ese código.'
+        const message = response.status === 404 ? 'Este colegio no tiene un documento registrado con ese código.'
           : response.status === 429 ? 'Has hecho varias consultas. Espera un minuto y vuelve a intentarlo.'
           : 'No se pudo consultar el registro. Inténtalo de nuevo.'
         throw new Error(message)
@@ -53,7 +53,7 @@ export default function VerifyCertificate() {
   return <main className='container py-12 px-4'>
     <section className='card mx-auto shadow-sm' style={{maxWidth: '36rem'}}>
       <div className='card-body p-6 p-sm-9'>
-        <h1 className='mb-3'>Verificar constancia</h1>
+        <h1 className='mb-3'>Verificar documento académico</h1>
         <p className='mb-6'>Consulta el registro de emisión con el código que aparece junto al QR.</p>
         <form onSubmit={submit}>
           <label className='form-label' htmlFor='certificate-code'>Código de verificación</label>
@@ -66,9 +66,9 @@ export default function VerifyCertificate() {
         <div aria-live='polite' aria-atomic='true'>
           {result.kind === 'error' && <p className='alert alert-danger mt-5 mb-0'>{result.message}</p>}
           {result.kind === 'confirmed' && <section className='border-top pt-5 mt-5'>
-            <h2 className='h4 mb-4'>Constancia emitida por el colegio</h2>
+            <h2 className='h4 mb-4'>Documento emitido por el colegio</h2>
             <dl className='mb-0'><dt>Colegio emisor</dt><dd>{result.data.colegio}</dd>
-              <dt>Constancia de promoción anticipada</dt><dd>{result.data.numero}</dd>
+              <dt>Número del documento</dt><dd>{result.data.numero}</dd>
               <dt>Fecha de expedición</dt><dd>{result.data.fecha_expedicion.split('-').reverse().join('/')}</dd></dl>
           </section>}
         </div>
