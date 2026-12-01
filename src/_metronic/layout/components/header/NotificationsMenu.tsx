@@ -27,6 +27,7 @@ export function NotificationsMenu() {
   const canReadRecords = !!currentUser && (!currentUser.is_platform || !!activeColegio)
   const canReadUpdates = canReadRecords && (
     hasFeature('comunicacion_basica') ||
+    (hasFeature('academico') && currentUser.roles.includes('estudiante') && hasPermission('notas.ver_propias')) ||
     (hasFeature('aula') && ['aula.ver_todas', 'aula.ver_asignadas', 'aula.ver_propias'].some(hasPermission)) ||
     (hasFeature('asistencia') && ['asistencia.consultar_propia', 'asistencia.justificar_propia',
       'asistencia.registrar_clases', 'asistencia.consultar_grupo'].some(hasPermission)))
