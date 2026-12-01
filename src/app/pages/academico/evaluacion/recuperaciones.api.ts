@@ -19,7 +19,8 @@ export type Recuperacion = RecoveryPeriod & {
   grupo: string
   periodo: string | null
   tipo: 'nivelacion' | 'habilitacion'
-  estado: 'pendiente' | 'aprobada' | 'no_aprobada' | 'anulada'
+  estado: 'pendiente' | 'aprobada' | 'no_aprobada' | 'anulada' | 'sustituida'
+  rectificacion?: {estado_anterior: string; definitiva: string; responsable: string; fecha: string; motivo: string} | null
   politica: 'REPLACE' | 'AVERAGE' | 'MAX_PASSING_GRADE' | 'MANUAL'
   valor_original_exacto: string
   nota_recuperacion: string | null

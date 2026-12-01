@@ -489,11 +489,12 @@ function planillaHarness() {
     calificaciones: [], resultados: [], pagination: {matriculas: {total: 1}}}
   const mutation = {isPending: false, mutate: body => mutations.push(body)}
   const {PlanillaView} = evaluate(planillaJs, {
+    '@/app/pages/admisiones/ExternalGrades': {ExternalGrades: () => null},
     '@/lib/api/client': {ApiError: TestApiError},
     react: {...hooks.react, useEffect() {}},
     'react-router-dom': {useParams: () => ({asignacionId: 'assignment/public', periodoId: 'period/public'}), useNavigate: () => value => navigations.push(value)},
     'react-bootstrap': {Modal},
-    'react-intl': {useIntl: () => ({formatMessage})},
+    'react-intl': {useIntl: () => ({locale: 'es', formatMessage})},
     '@/_metronic/helpers': {KTIcon: () => null},
     '@/lib/ui/toast': {useToast: () => ({show: message => notices.push(message)})},
     '@/lib/drafts/WorkDrafts': {useWorkDraft: () => ({notice: null})},

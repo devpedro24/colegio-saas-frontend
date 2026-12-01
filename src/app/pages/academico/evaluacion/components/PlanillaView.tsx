@@ -13,6 +13,7 @@ import {VisualChoice} from './VisualChoice'
 import {IndicadorWorkspace} from './IndicadorWorkspace'
 import {useWorkDraft} from '@/lib/drafts/WorkDrafts'
 import {useGradePreview} from '../useGradePreview'
+import {ExternalGrades} from '@/app/pages/admisiones/ExternalGrades'
 import {QuickActivityEditor} from './QuickActivityEditor'
 
 export const PlanillaView = () => {
@@ -31,6 +32,7 @@ function PlanillaEditor({assignment, period}: {assignment: string; period: strin
   const [draft, setDraft] = useState<Record<string, Omit<NotaUpdate, 'motivo'>>>({})
   const [editor, setEditor] = useState<{section: SeccionPlanilla; activity?: ActividadEvaluacion} | null>(null)
   const [activityForm, setActivityForm] = useState({nombre: '', fecha: '', peso: ''})
+  const [equivalenceStudent, setEquivalenceStudent] = useState('')
   const [selectedSection, setSelectedSection] = useState('')
   const [quickActivityDirty, setQuickActivityDirty] = useState(false)
   const [reason, setReason] = useState('')
@@ -91,9 +93,19 @@ function PlanillaEditor({assignment, period}: {assignment: string; period: strin
   const indicators = indicatorContext && <IndicadorWorkspace key={`${assignment}:${period}`} context={indicatorContext}
     periodState={data.periodo.estado} />
 
+  const en = intl.locale.startsWith('en')
+  const equivalences = data.permisos.proponer_equivalencias && data.matriculas.length > 0 && <section className='card card-body mt-4'>
+    <h3>{en ? 'Certificate equivalences' : 'Equivalencias por certificado'}</h3>
+    <label className='form-label'>{en ? 'Student' : 'Estudiante'}
+      <select name='estudiante_equivalencia' className='form-select mt-1' value={equivalenceStudent} onChange={e => setEquivalenceStudent(e.target.value)}>
+        <option value=''>{en ? 'Select a student' : 'Selecciona un estudiante'}</option>
+        {data.matriculas.map(m => <option key={m.url_token} value={m.url_token}>{m.nombre_lista || m.estudiante.name}</option>)}
+      </select></label>
+    {equivalenceStudent && <ExternalGrades key={equivalenceStudent} token={equivalenceStudent} assignment={assignment}/>}
+  </section>
   if (data.configuracion.modo_asignatura === 'MANUAL') {
     return <><ManualSubjectSheet assignment={assignment} period={period} data={data} subject={selected?.materia.nombre ?? ''}
-      back={() => navigate('/evaluacion/catalogo')} />{indicators}</>
+      back={() => navigate('/evaluacion/catalogo')} />{equivalences}{indicators}</>
   }
 
   const allSections = data.secciones ?? []
@@ -415,7 +427,7 @@ function PlanillaEditor({assignment, period}: {assignment: string; period: strin
       </Modal.Footer>
     </Modal>
   </div>
-    {indicators}
+    {equivalences}{indicators}
   </>
 }
 

@@ -1,4 +1,5 @@
 import {FC, useState} from 'react'
+import {useSearchParams} from 'react-router-dom'
 import {useIntl} from 'react-intl'
 import {useAuthz} from '@/app/modules/auth/core/authz'
 import {useImpersonation} from '@/app/modules/impersonation/impersonation.store'
@@ -48,7 +49,14 @@ const AnosLectivosPage: FC = () => {
   const [showCreate, setShowCreate] = useState(false)
   const [cerrando, setCerrando] = useState<AnoLectivo | null>(null)
   const [reabriendo, setReabriendo] = useState<AnoLectivo | null>(null)
-  const [periodosAno, setPeriodosAno] = useState<AnoLectivo | null>(null)
+  const [params, setParams] = useSearchParams()
+  const setPeriodosAno = (year: AnoLectivo | null) => setParams(current => {
+    const next = new URLSearchParams(current)
+    next.delete('periodo')
+    if (year) next.set('periodos', year.url_token)
+    else next.delete('periodos')
+    return next
+  })
   const [eliminando, setEliminando] = useState<AnoLectivo | null>(null)
   const [duplicando, setDuplicando] = useState<AnoLectivo | null>(null)
   const [copiando, setCopiando] = useState<AnoLectivo | null>(null)
@@ -82,6 +90,7 @@ const AnosLectivosPage: FC = () => {
     (isPlatform && !!activeColegio)
 
   const list = data?.data ?? []
+  const periodosAno = list.find(year => year.url_token === params.get('periodos')) ?? null
 
   const statusBadge = (estado: string) => ({
     className: STATUS_CLASS[estado] ?? 'badge badge-light-secondary',
@@ -353,6 +362,7 @@ const AnosLectivosPage: FC = () => {
       <PeriodosDialog
         show={periodosAno !== null}
         ano={periodosAno}
+        target={params.get('periodo')}
         onClose={() => setPeriodosAno(null)}
       />
       <ReabrirAnoLectivoDialog

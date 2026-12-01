@@ -54,6 +54,7 @@ const fromPeriodo = (p: Periodo): PeriodoFormState => ({
 })
 
 type Props = {
+  target?: string | null
   show: boolean
   ano: AnoLectivo | null
   onClose: () => void
@@ -63,7 +64,7 @@ type PeriodoTransition = 'abrir' | 'cerrar' | 'reabrir'
 
 // Contenido interno del modal (se remonta por ano lectivo). Lista los periodos y
 // permite crear/editar/eliminar uno a la vez con un formulario en linea.
-const PeriodosContent: FC<{ano: AnoLectivo}> = ({ano}) => {
+const PeriodosContent: FC<{ano: AnoLectivo; target?: string | null}> = ({ano, target}) => {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({id}, values)
@@ -234,7 +235,7 @@ const PeriodosContent: FC<{ano: AnoLectivo}> = ({ano}) => {
               {periodos.map((p) => {
                 const b = badge(p.estado)
                 return (
-                  <tr key={p.id}>
+                  <tr key={p.id} className={target === p.url_token ? 'table-active' : undefined}>
                     <td>{p.orden}</td>
                     <td className='text-gray-800 fw-bold'>{p.nombre}</td>
                     <td>
@@ -257,6 +258,7 @@ const PeriodosContent: FC<{ano: AnoLectivo}> = ({ano}) => {
                             type='button'
                             className={`btn btn-sm ${p.estado === 'abierto' ? 'btn-light-danger' : 'btn-light-success'}`}
                             disabled={transitionPending}
+                            autoFocus={target === p.url_token}
                             onClick={() => setTransition({periodo: p, action: p.estado === 'planificado' ? 'abrir' : p.estado === 'abierto' ? 'cerrar' : 'reabrir'})}
                           >
                             {t(`academico.periodos.transition.${p.estado === 'planificado' ? 'abrir' : p.estado === 'abierto' ? 'cerrar' : 'reabrir'}`)}
@@ -431,7 +433,7 @@ const PeriodosContent: FC<{ano: AnoLectivo}> = ({ano}) => {
 }
 
 // Modal "Periodos" del ano lectivo seleccionado.
-const PeriodosDialog: FC<Props> = ({show, ano, onClose}) => {
+const PeriodosDialog: FC<Props> = ({show, ano, target, onClose}) => {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) =>
     intl.formatMessage({id}, values)
@@ -462,7 +464,7 @@ const PeriodosDialog: FC<Props> = ({show, ano, onClose}) => {
         </div>
       </div>
 
-      {ano && show && <PeriodosContent key={ano.id} ano={ano} />}
+      {ano && show && <PeriodosContent key={ano.id} ano={ano} target={target} />}
     </Modal>,
     modalsRoot
   )

@@ -22,7 +22,7 @@ const visual = load('components/VisualChoice.tsx')
 const number = load('../../../shared/components/NumberInput.tsx')
 const view = load('components/RecuperacionesView.tsx', {
   '@/app/shared/components/NumberInput': number,
-  'react-intl': {useIntl: () => ({formatMessage: ({id}) => id})},
+  'react-intl': {useIntl: () => ({formatMessage: ({id}) => id, formatDate: value => value.slice(0, 10)})},
   '@/_metronic/helpers': {}, '@/lib/ui/toast': {}, '../recuperaciones.api': {},
   '@/lib/drafts/WorkDrafts': {useWorkDraft: () => ({notice: null, afterSave: () => () => {}})},
   './VisualChoice': visual, '../gradeDisplay': format,
@@ -88,6 +88,17 @@ test('closed recovery renders the warning and has no grade form', () => {
   const html = render(view.RecoveryRecord, {...props, item: {...item, can_record: false,
     can_cancel: false, motivo_bloqueo: 'Período cerrado'}})
   assert.match(html, /alert-warning/)
+  assert.doesNotMatch(html, /<form|<input|<select/)
+})
+
+test('a superseded recovery shows the old outcome and the authorized correction as read-only', () => {
+  const html = render(view.RecoveryRecord, {...props, item: {...item, estado: 'sustituida',
+    rectificacion: {estado_anterior: 'aprobada', definitiva: '3.5', motivo: 'Corrección por acta.', responsable: 'Rectoría', fecha: '2026-11-23'}}})
+  assert.match(html, /status.sustituida/)
+  assert.match(html, /priorEffective/)
+  assert.match(html, /3\.5/)
+  assert.match(html, /Corrección por acta/)
+  assert.match(html, /Rectoría/)
   assert.doesNotMatch(html, /<form|<input|<select/)
 })
 
