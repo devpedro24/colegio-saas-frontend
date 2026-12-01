@@ -190,3 +190,14 @@ test('classroom updates refresh for publication, content and access changes, wit
   assert.equal(shouldRefreshQuery(key, ['aula-grade'], 'platform'), false)
   assert.equal(refreshesIdentity(['aula-grade', 'aula-content']), false)
 })
+
+test('dashboard snapshots refresh for relevant changes in their own context', () => {
+  for (const change of ['events', 'attendance', 'structure', 'users', 'enrollment-intake']) {
+    assert.equal(shouldRefreshQuery(['school-dashboard'], [change], 'tenant'), true)
+    assert.equal(shouldRefreshQuery(['platform-dashboard'], [change], 'tenant'), false)
+  }
+  assert.equal(shouldRefreshQuery(['school-dashboard'], ['aula-attempt'], 'tenant'), false)
+  assert.equal(shouldRefreshQuery(['school-dashboard'], ['plans'], 'platform'), true)
+  assert.equal(shouldRefreshQuery(['platform-dashboard'], ['schools'], 'platform'), true)
+  assert.equal(shouldRefreshQuery(['platform-dashboard'], ['events'], 'platform'), false)
+})

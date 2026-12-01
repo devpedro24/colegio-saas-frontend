@@ -276,6 +276,7 @@
 }
 
 .school-dashboard__segments { display: flex; gap: 4px; height: 9px; }
+.school-dashboard [data-tone='neutral'] { --mark: #8792a7; }
 .school-dashboard__segments span { flex-basis: 0; border-radius: 4px; background: var(--mark); }
 
 .school-dashboard__legend,
@@ -299,6 +300,12 @@
 .school-dashboard__legend li { display: grid; grid-template-columns: 8px 1fr auto; gap: 9px; align-items: center; }
 .school-dashboard__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
 .school-dashboard__legend strong { color: var(--dash-ink); font-variant-numeric: tabular-nums; }
+.school-dashboard__legend a { color: inherit; }
+.school-dashboard__legend a:hover, .school-dashboard__legend a:focus-visible { text-decoration: underline; }
+.school-dashboard__legend summary { cursor: pointer; }
+.school-dashboard__legend .school-dashboard__other-total { align-items: baseline; }
+.school-dashboard__other-states { list-style: none; margin: 8px 0 0; padding: 0; }
+.school-dashboard__legend .school-dashboard__other-states li { grid-template-columns: 1fr auto; margin-top: 4px; }
 
 .school-dashboard__list li {
   display: flex;
@@ -328,6 +335,31 @@
 .school-dashboard__trend-summary { justify-content: space-between; margin-bottom: 12px; }
 .school-dashboard__trend-value strong { font-size: 31px; line-height: 1.14; letter-spacing: -0.045em; }
 .school-dashboard__trend-value .school-dashboard__completion { font-size: 11px; }
+.school-dashboard__completion[data-change='down'] { background: #fff1e0; color: #854800; }
+.school-dashboard__completion[data-change='flat'] { background: var(--dash-line); color: var(--dash-ink); }
+.school-dashboard__week-dates { margin: 0 0 8px; color: var(--dash-muted); font-size: 12px; }
+
+.school-dashboard__attendance-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--dash-ink);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.school-dashboard__attendance-date input {
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--dash-line);
+  background: var(--dash-surface);
+  color: inherit;
+  font: inherit;
+}
+.school-dashboard__day-result { display: grid; gap: 8px; color: var(--dash-muted); }
+.school-dashboard__day-result progress { width: 100%; height: 8px; accent-color: var(--dash-chart-line); }
 
 .school-dashboard__week-switch {
   display: flex;
@@ -429,6 +461,35 @@ a.school-dashboard__task:hover { background: var(--dash-soft); color: var(--dash
 .school-dashboard__panel-footer a:hover { color: var(--dash-link); text-decoration: underline; }
 .school-dashboard__panel-footer a:focus-visible { outline: 2px solid var(--dash-link); outline-offset: 3px; }
 .school-dashboard__hero + .card { margin-top: 20px; }
+
+.school-dashboard__workspace {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: clamp(12px, 1.3vw, 20px);
+  margin-top: 18px;
+}
+.school-dashboard__source {
+  margin-inline-start: auto;
+  color: var(--dash-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.school-dashboard__section-title .school-dashboard__source { margin-inline-start: 8px; }
+.school-dashboard__modules { margin: 0; padding: 0; list-style: none; }
+.school-dashboard__modules a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 3px;
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+.school-dashboard__modules li + li { border-top: 1px solid var(--dash-line); }
+.school-dashboard__modules .bi { color: var(--dash-link); }
+.school-dashboard__modules .bi:last-child { margin-inline-start: auto; font-size: 11px; }
+.school-dashboard__list h3 a, .school-dashboard__metric dt a { color: inherit; overflow-wrap: anywhere; }
+.school-dashboard__modules a:hover, .school-dashboard__list h3 a:hover { color: var(--dash-link); text-decoration: underline; }
+.school-dashboard__empty { padding-block: 12px; color: var(--dash-muted); }
 
 [data-bs-theme='dark'] .school-dashboard {
   --dash-surface: #211d30;

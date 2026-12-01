@@ -1,3 +1,4 @@
+import {teacherEquivalenceFixture, runTeacherEquivalenceSmoke} from './teacher-equivalence-smoke.mjs'
 import {sedesFixture, runSedesSmoke, runSedesPlatformSmoke, contactOptions} from './sedes-smoke.mjs'
 import {calendarNotificationsFixture, runCalendarNotificationsSmoke} from './calendar-notifications-smoke.mjs'
 import {commercialFixture, runCommercialSmoke} from './commercial-smoke.mjs'
@@ -60,6 +61,7 @@ const platformMode = process.argv.includes('--platform') || commercialMode
 const sedesApi = sedesMode || (platformMode && !commercialMode) ? sedesFixture() : null
 const performanceMode = process.argv.includes('--performance')
 const cacheMode = process.argv.includes('--cache')
+const teacherEquivalenceMode = process.argv.includes('--teacher-equivalence')
 const gradingMode = process.argv.includes('--grading')
 const gradebookNotificationsMode = process.argv.includes('--gradebook-notifications')
 const workflowMode = process.argv.includes('--academic-workflow')
@@ -76,7 +78,8 @@ const indicatorScopeMode = process.argv.includes('--indicator-scope')
 const indicatorSheetMode = process.argv.includes('--indicator-sheet')
 const rbacMode = process.argv.includes('--rbac')
 const earlyPromotionMode = process.argv.includes('--promocion-anticipada')
-const intakeMode = earlyPromotionMode || process.argv.includes('--ingreso') || process.argv.includes('--ingreso-summary') || process.argv.includes('--ingreso-admin') || process.argv.includes('--ingreso-workflow')
+const finalCertificateMode = process.argv.includes('--certificado-final')
+const intakeMode = finalCertificateMode || earlyPromotionMode || process.argv.includes('--ingreso') || process.argv.includes('--ingreso-summary') || process.argv.includes('--ingreso-admin') || process.argv.includes('--ingreso-workflow')
 const apiReads = []
 const apiWrites = []
 const indicatorSheetWrites = []
@@ -120,7 +123,7 @@ if (studentReturnMode) {
 if (usersMode) user.permissions.push('usuarios.gestionar')
 const accountInputApi = accountInputMode ? accountInputFixture(user) : null
 if (sedesMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico', 'multi_sede']}}
-if (workflowMode || paginationMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
+if (workflowMode || paginationMode || teacherEquivalenceMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
 if (platformMode) { user.is_platform = true; user.tenant_channel = null; user.roles = ['superadmin']; user.permissions = [] }
 if (rbacMode) user.permissions.push('usuarios.ajustar_permisos')
 if (indicatorScopeMode) user.permissions.push('indicadores.configurar', 'indicadores.base.gestionar')
@@ -183,10 +186,12 @@ const rbacCatalogFixture = rbacMode && platformMode ? {
     {key: 'academico', category: 'academico', label: 'plan.f.academico', description: 'plan.f.academico.desc'},
   ], categories: [{key: 'general', label: 'plan.cat.general'}, {key: 'academico', label: 'plan.cat.academico'}],
 } : null
-const intakeFixture = intakeMode || renewalMode ? enrollmentFixture(user, {modern: process.argv.includes('--ingreso-workflow'), earlyPromotion: earlyPromotionMode}) : null
+const intakeFixture = intakeMode || renewalMode || teacherEquivalenceMode ? enrollmentFixture(user, {modern: process.argv.includes('--ingreso-workflow'), finalCertificate: finalCertificateMode, earlyPromotion: earlyPromotionMode}) : null
 if (process.argv.includes('--institutional')) user.permissions.push('config.correo')
 if (realtimeMode) user.tenant_channel = reverbProbe({action: 'channel'}).token
 const urlTokens = {year: 'a'.repeat(24), nextYear: 'b'.repeat(24), group: 'c'.repeat(24), groupB: 'd'.repeat(24), groupC: 'e'.repeat(24), groupPre: '7'.repeat(24), teacher: 'f'.repeat(24), space: 'g'.repeat(24), assignment: 'h'.repeat(24), period: 'j'.repeat(24), enrollment: 'k'.repeat(24), sede: 'm'.repeat(24), event: 'i'.repeat(24), materia: 'v'.repeat(24)}
+if (teacherEquivalenceMode) urlTokens.enrollment = 'M'.repeat(24)
+const equivalenceFixture = teacherEquivalenceMode ? teacherEquivalenceFixture(intakeFixture.externalGrades, urlTokens, user) : null
 const sieeTokens = {grade: 'o'.repeat(24), level: 'p'.repeat(24), area: 'q'.repeat(24), scale: 'r'.repeat(24), method: 's'.repeat(24)}
 const sieePath = `/api/siee/${urlTokens.year}`
 const sieeCurriculumPath = `${sieePath}/curriculo`
@@ -201,6 +206,7 @@ const groupC = {...group, id: 3, url_token: urlTokens.groupC, nombre: 'C', jorna
 const extraGroups = Array.from({length: 49}, (_, index) => ({...group, id: index + 4, url_token: `${'n'.repeat(21)}${String(index + 4).padStart(3, '0')}`, nombre: `Grupo ${index + 4}`}))
 const groupPre = {...group, id: 53, url_token: urlTokens.groupPre, grado: {id: 3, nombre: 'Prejardín', nivel_id: 2}}
 const enrollment = {id: 1, url_token: urlTokens.enrollment, estudiante_id: 2, ano_lectivo_id: 1, grupo_id: 1, estado: 'activa', estudiante: {id: 2, name: 'Estudiante de prueba'}, grupo: group}
+if (teacherEquivalenceMode) enrollment.estudiante.name = 'Ana Pruebas'
 const assignment = {id: 1, url_token: urlTokens.assignment, ano_lectivo_id: 1, grupo_id: 1, materia_id: 1, docente_id: 3, grupo: group, materia: {id: 1, nombre: 'Matemáticas'}}
 const period = {id: 1, url_token: urlTokens.period, ano_lectivo_id: 1, nombre: 'Trimestre 1', orden: 1, fecha_inicio: '2026-09-01', fecha_fin: '2026-09-30', peso: 50, estado: 'abierto', es_actual: true, reapertura_manual: false, created_at: null}
 const nextPeriod = {...period, id: 2, url_token: 'l'.repeat(24), nombre: 'Trimestre 2', orden: 2, fecha_inicio: '2026-10-01', fecha_fin: '2026-12-31', estado: 'planificado', es_actual: false}
@@ -258,7 +264,7 @@ const opaqueEvaluation = (pathname, response) => {
   if (pathname.startsWith('/api/evaluacion/planillas/')) {
     const data = response.data
     return {...response, data: {...data,
-      periodo: opaqueRecord(period, 'periodo'), permisos: {crear: true, editar: true, eliminar: true, configurar: true},
+      periodo: opaqueRecord(period, 'periodo'), permisos: {crear: true, editar: true, eliminar: true, configurar: true, proponer_equivalencias: teacherEquivalenceMode},
       usa_preinformes: gradingMode, modo_preinformes: gradingMode ? 'SIMPLE_AVERAGE' : null, estructura_anterior: false,
       pagination: data.pagination ?? {matriculas: {current_page: 1, per_page: 20, last_page: 1, total: data.matriculas.length}},
       secciones: data.componentes.map(item => ({componente_token: publicToken('componente', item.id), preinforme_token: gradingMode ? `p${String(item.id).padStart(23, '0')}` : null,
@@ -302,8 +308,16 @@ const hasPrivateIdKey = value => Array.isArray(value) ? value.some(hasPrivateIdK
     : false
 const fixtures = {
   '/api/contact-options': contactOptions,
+  '/api/asistencias/tendencia': {data: {ambito: 'colegio', hoy: '2026-11-25',
+    semanas: [23, 16].map(start => Array.from({length: 7}, (_, i) => ({
+      fecha: new Date(Date.UTC(2026, 10, start + i)).toISOString().slice(0, 10), presentes: 0, registradas: 0,
+    }))) }},
+  '/api/ingreso/resumen': {data: {total: 0, confirmadas: 0, pendientes_grupo: 0, por_revisar: 0, otros: {}}},
   '/api/notification-updates': {data: [], meta: {current_page: 1, last_page: 1, total: 0}},
   '/api/me': {user, csrf_token: 'smoke-csrf'},
+  '/api/eventos/proximos': {data: []},
+  '/api/director-grupo/mis-grupos': {data: []},
+  '/api/notification-records': {data: [], meta: {current_page: 1, last_page: 1, total: 0}},
   '/api/platform/impersonar/estado': {data: {colegio: null}},
   '/api/platform/auditoria/colegios': {data: [{slug: 'colegio-prueba', name: 'Colegio de prueba'}]},
   '/api/platform/auditoria': {data: [], current_page: 1, last_page: 1, total: 0},
@@ -356,6 +370,7 @@ fixtures['/api/evaluacion/catalogo'].data.materias = [{id: 1, nombre: 'Matemáti
 if (process.argv.includes('--mobile-navigation') && !platformMode) {
   fixtures['/api/estructura/sedes'] = {data: [{...sede, nombre:'Sede principal', tenant_id:null, tenant_domain:null, es_principal:true}]}
 }
+if (teacherEquivalenceMode) fixtures['/api/indicadores/tabla'] = {data: {grupo_token: urlTokens.group, periodo_token: urlTokens.period, materias: []}}
 if (teacherAccessMode) {
   user.name = 'Docente de prueba'
   user.roles = ['docente']
@@ -619,6 +634,12 @@ if (studentResultsMode) {
     ['Primero', 'Segundo'].map((periodo, term) => ({token: String(1 + subject * 2 + term).repeat(24), materia, periodo, ano: '2027',
       estado: subject ? 'pendiente' : 'calculado', origen: subject ? 'sin_equivalencia' : 'externa',
       nota: subject ? null : ['4.0', '4.5'][term]})))}
+  const token = 'L'.repeat(24)
+  fixtures['/api/ingreso/mis-resultados'].data.push({token, materia: 'Lenguaje', periodo: 'Primero', ano: '2027',
+    estado: 'calculado', origen: 'traslado', materia_origen: 'Lengua Castellana', nota: '4.0'})
+  fixtures['/api/notification-updates'] = {data: [{token: 'N'.repeat(24), event: 'academic.equivalence.recognized',
+    resource_title: 'Lengua Castellana', subject: 'Lenguaje', period: 'Primero', year: '2027', group: '', grade: null,
+    url: '/account/overview?resultado=' + token, created_at: '2027-06-12T12:00:00Z'}], meta: {current_page: 1, last_page: 1, total: 1}}
 }
 if (aulaHistoryMode) {
   user.roles = ['estudiante']
@@ -665,6 +686,7 @@ try {
       }
       return res.end(JSON.stringify({data: intakeFixture.app}))
     })
+    if (equivalenceFixture) vite.middlewares.use(equivalenceFixture)
     if (intakeFixture) vite.middlewares.use(intakeFixture.middleware)
     if (calendarNotificationsApi) vite.middlewares.use(calendarNotificationsApi.middleware)
     if (eventFixture) vite.middlewares.use(eventFixture.middleware)
@@ -731,6 +753,42 @@ try {
       const annualStructure = ['/api/estructura/jornadas', '/api/estructura/bloques-horarios', '/api/plan-estudios/areas', '/api/plan-estudios/materias']
       let fixture = annualStructure.includes(url.pathname) && (url.searchParams.get('ano_lectivo_id') === '2' || url.searchParams.get('ano_lectivo_token') === urlTokens.nextYear)
         ? {data: []} : fixtures[url.pathname]
+      if (url.pathname === '/api/dashboard/resumen') {
+        const get = path => fixtures['/api/' + path]?.data
+        const can = key => user.is_platform || user.permissions.includes(key)
+        const student = user.roles.includes('estudiante')
+        const teacher = user.roles.some(role => ['docente', 'director_grupo'].includes(role))
+        const leader = user.is_platform || user.roles.includes('rector')
+        const data = {eventos: get('eventos/proximos') ?? []}
+        if (leader) data.cifras = {estudiantes: 7, docentes: 3, grupos: 2,
+          niveles: [{nombre: 'Nivel inicial', cantidad: 5}, {nombre: 'Básica primaria', cantidad: 2}]}
+        if (!student) {
+          data.pendientes = get('dashboard/pendientes') ?? []
+          if (can('portal.acceder')) data.avisos = get('eventos/avisos-institucionales') ?? []
+          if (can('ingreso.ver')) data.matriculas = get('ingreso/resumen')
+          if (!leader) data.actividad = (get('notification-records') ?? []).slice(0, 3)
+        }
+        if (can('asistencia.consultar_grupo') || can('asistencia.registrar_clases') || can('asistencia.consultar_propia')) {
+          data.asistencia = get('asistencias/tendencia')
+        }
+        if ((teacher || student) && ['aula.ver_asignadas', 'aula.ver_propias', 'aula.ver_todas'].some(can)) {
+          data.clases = {aulas: get('aula/catalogo')?.aulas ?? [], elegir_grupo: false}
+        }
+        if (teacher) data.grupos_dirigidos = get('director-grupo/mis-grupos') ?? []
+        if (!student && !leader && can('academico.anos.gestionar')) {
+          const year = get('anos-lectivos').find(row => row.estado === 'en_curso')
+          data.ano = year ? {nombre: year.nombre, inicio: year.fecha_inicio, fin: year.fecha_fin} : null
+        }
+        fixture = {data}
+      }
+      if (url.pathname === '/api/platform/dashboard/resumen') {
+        fixture = {data: {total: 42, activos: 37, configurando: 4, planes_activos: 2,
+          planes: [{key: 'premium', nombre: 'Premium', cantidad: 16}],
+          recientes: [{slug: 'colegio-prueba', nombre: 'Colegio de prueba'}]}}
+      }
+      if (url.pathname === '/api/asistencias/tendencia' && url.searchParams.has('fecha')) {
+        fixture = fixtures[url.pathname + url.search]
+      }
       if (teacherAccessMode && req.method === 'GET' && url.pathname === '/api/boletines/observaciones/grupo') {
         assert.equal(url.searchParams.get('grupo_token'), urlTokens.group)
         assert.equal(url.searchParams.get('periodo_token'), urlTokens.period)
@@ -1142,7 +1200,10 @@ try {
     assert.ok(Math.abs(geometry.before.left - geometry.after.left) <= 2, `Permission column moved horizontally: ${JSON.stringify(geometry)}`)
     assert.ok(geometry.before.roleLeft - geometry.after.roleLeft >= 100, `Role columns should scroll horizontally: ${JSON.stringify(geometry)}`)
   }
-  if (sedesMode) {
+  if (process.argv.includes('--role-dashboards')) {
+    const {runRoleDashboardSmoke} = await import('./role-dashboard-smoke.mjs')
+    await runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads})
+  } else if (sedesMode) {
     await runSedesSmoke({fixture:sedesApi,user,navigate,evaluate,until,command,screenshot,errors})
   } else if (toastMode) {
     await navigate('/scripts/fixtures/toast-preview.html','Avisos')
@@ -1159,7 +1220,7 @@ try {
     await runAttendanceNotificationsSmoke({fixture:attendanceNotificationsApi,navigate,evaluate,until,command,screenshot,errors})
   } else if (renewalMode) {
     await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true})
-    await navigate('/dashboard', 'Ver mi trámite')
+    await navigate('/account/overview', 'Ver mi trámite')
     assert.equal(await evaluate(`!!document.querySelector('#my-enrollment') && !document.body.innerText.includes('Ver mis clases')`), true)
     await evaluate(`document.querySelector('a[href^="/mi-renovacion/"]').click()`)
     await until(`!!document.querySelector('#renewal-annex')`)
@@ -1187,25 +1248,218 @@ try {
     await until(`document.body.innerText.includes('Suspender acceso a clases')`)
     user.roles = ['estudiante']
     user.permissions = ['aula.ver_propias']
-    await navigate('/dashboard', 'Ver mis clases')
+    await navigate('/account/overview', 'Ver mis clases')
     await evaluate(`[...document.links].find(link => link.textContent === 'Ver mis clases').click()`)
     await until(`location.pathname === '/evaluacion/aula' && document.body.innerText.includes('Matemáticas')`)
     assert.deepEqual(errors, [])
     console.log('PASS: Ana follows her renewal, uploads an annex, and opens classes for the confirmed year.')
-  } else if (studentResultsMode) {
+  } else if (process.argv.includes('--recovery-correction')) {
+    user.permissions.push('boletines.grupo.ver')
+    user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
+    fixtures['/api/evaluacion/catalogo'].data.matriculas = [{...enrollment, estudiante: {...enrollment.estudiante, name: 'Ana Pruebas'},
+      tiene_resultados_reprobados: false, tiene_historial_recuperaciones: true}]
+    const shown = (value, passed) => ({display_value: value, valoracion: null, aprobado: passed})
+    const history = fixtures['/api/evaluacion/recuperaciones']
+    history.candidatos = []
+    history.contexto.estudiante = 'Ana Pruebas'
+    history.data = [{url_token: 'R'.repeat(24), matricula_token: urlTokens.enrollment, asignacion_token: urlTokens.assignment,
+      periodo_token: urlTokens.period, periodo: 'Primero', periodo_orden: 1, periodo_estado: 'cerrado', materia: 'Matemáticas',
+      estado: 'sustituida', tipo: 'nivelacion', politica: 'REPLACE', version: 3, escala_visual: {tipo: 'numerica', opciones: []},
+      resultado_original: shown('2.0', false), resultado_recuperacion: shown('4.0', true), resultado_efectivo: shown('4.0', true),
+      rectificacion: {estado_anterior: 'aprobada', definitiva: '3.5', motivo: 'Corrección por acta.', responsable: 'Rectoría', fecha: today},
+      can_record: false, can_cancel: false}]
+    history.meta.total = 1
     for (const width of [1280, 390]) {
+      await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
+      await navigate('/academico/boletines', 'Ana Pruebas')
+      await evaluate("document.querySelector('table button[aria-label=\"Nivelaciones y habilitaciones\"]').click()")
+      await until("document.body.innerText.includes('Histórica por rectificación')")
+      const card = await evaluate("document.querySelector('article').innerText")
+      assert.match(card, /Matemáticas/)
+      assert.match(card, /2[.,]0/)
+      assert.match(card, /4[.,]0/)
+      assert.match(card, /3[.,]5/)
+      assert.match(card, /Corrección por acta/)
+      assert.equal(await evaluate("document.querySelectorAll('article form').length"), 0)
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS: Ana can be found in the bulletin catalog and her corrected recovery is readable at both widths.')
+  } else if (teacherEquivalenceMode) {
+    await runTeacherEquivalenceSmoke({navigate, evaluate, until, urlTokens, user, errors})
+  } else if (studentResultsMode) {
+    const feed = fixtures['/api/notification-updates']
+    const previousResults = fixtures['/api/ingreso/mis-resultados']
+    const chemistry = fixtures['/api/ingreso/mis-resultados'].data.find(row => row.materia === 'Química' && row.periodo === 'Primero')
+    const pending = {...chemistry}
+    const equivalence = feed.data[0]
+    const assessment = {...equivalence, token: 'V'.repeat(24), event: 'academic.assessment.approved', resource_title: '',
+      subject: 'Química', url: '/account/overview?resultado=' + chemistry.token}
+    const rectification = {...assessment, token: 'R'.repeat(24), event: 'academic.assessment.rectified'}
+    const openNotice = async (width, entry, label, focusSelector = 'li[tabindex="-1"]') => {
+      const bell = 'button[aria-controls="kt_menu_notifications"]'
+      if (width < 500) {
+        await evaluate(`document.querySelector('${bell}').click()`)
+      } else {
+        await command('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 0, y: 0})
+        const point = await evaluate(`(() => {const r=document.querySelector('${bell}').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`)
+        await command('Input.dispatchMouseEvent', {type: 'mouseMoved', ...point})
+      }
+      await until(`document.querySelector('${bell}').getAttribute('aria-expanded') === 'true'`)
+      await evaluate("document.getElementById('notifications-tab-updates').click()")
+      const notice = `[data-notification-update="${entry.token}"][href="${entry.url}"]`
+      await until(`document.querySelector('${notice}')?.innerText.includes('${label}')`)
+      assert.equal(await evaluate(`document.querySelectorAll('${notice}').length`), 1)
+      const noticeText = await evaluate(`document.querySelector('${notice}').innerText`)
+      assert.ok(noticeText.includes(entry.subject))
+      if (entry.period) assert.ok(noticeText.includes(entry.period))
+      if (entry.resource_title) assert.ok(noticeText.includes(entry.resource_title))
+      await evaluate(`document.querySelector('${notice}').click()`)
+      await until(`location.pathname + location.search === '${entry.url}' && document.activeElement.matches('${focusSelector}')`)
+    }
+    for (const width of [1280, 390]) {
+      Object.assign(chemistry, pending)
+      feed.data = [equivalence]
+      feed.meta.total = 1
       await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
       await navigate('/account/overview', 'Reconocida por certificado')
       const rows = await evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].map(li => li.innerText)`)
-      assert.equal(rows.length, 4)
+      assert.equal(rows.length, 5)
       assert.match(rows[0], /Matemáticas.*Primero.*Reconocida por certificado.*4/s)
       assert.match(rows[1], /Matemáticas.*Segundo.*Reconocida por certificado.*4[.,]5/s)
       assert.match(rows[2], /Química.*Primero.*Pendiente de valoración\s*$/s)
       assert.match(rows[3], /Química.*Segundo.*Pendiente de valoración\s*$/s)
+      await openNotice(width, equivalence, 'Equivalencia interna aprobada')
+      assert.match(await evaluate('document.activeElement.innerText'), /Lenguaje.*Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      assert.match(await evaluate("document.getElementById('student-results-title').closest('section').innerText"), /Química.*Primero.*Pendiente de valoración/s)
+      await navigate('/account/overview', 'Pendiente de valoración')
+      Object.assign(chemistry, {estado: 'calculado', origen: 'valoracion', nota: '3.8'})
+      feed.data = [assessment, equivalence]
+      feed.meta.total = 2
+      await openNotice(width, assessment, 'Valoración del colegio aprobada')
+      await until("document.activeElement.innerText.includes('3,8')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Química.*Primero.*Valoración del colegio aprobada.*3,8/s)
+      const summary = await evaluate("document.getElementById('student-results-title').closest('section').innerText")
+      assert.match(summary, /Lenguaje.*Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      assert.match(summary, /Química.*Segundo.*Pendiente de valoración/s)
+      await navigate(assessment.url, '3,8')
+      chemistry.nota = '4.1'
+      feed.data = [rectification, assessment, equivalence]
+      feed.meta.total = 3
+      await openNotice(width, rectification, 'Valoración del colegio rectificada')
+      await until("document.activeElement.innerText.includes('4,1')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Química.*Primero.*4,1/s)
+      const language = await evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Lenguaje')).innerText`)
+      assert.match(language, /Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      const physics = {token: 'F'.repeat(24), ano: '2027', materia: 'Física', periodo: 'Primero', estado: 'pendiente', origen: 'pendiente_equivalencia', nota: null}
+      const biology = {...physics, token: 'B'.repeat(24), materia: 'Biología'}
+      fixtures['/api/ingreso/mis-resultados'] = {data: [biology, physics]}
+      feed.data = []
+      feed.meta.total = 0
+      await navigate('/account/overview', 'Equivalencia pendiente de aprobación')
+      Object.assign(biology, {estado: 'calculado', origen: 'externa', nota: '4.0'})
+      const certificate = {...equivalence, token: 'C'.repeat(24), event: 'academic.certificate.recognized',
+        resource_title: 'Ciencias Naturales', subject: biology.materia, url: '/account/overview?resultado=' + biology.token}
+      feed.data = [certificate]
+      feed.meta.total = 1
+      await openNotice(width, certificate, 'Nota reconocida por certificado')
+      await until("document.activeElement.innerText.includes('4,0')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Reconocida por certificado.*4,0/s)
+      const readPhysicsRow = () => evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Física')).innerText`)
+      const physicsRow = await readPhysicsRow()
+      assert.match(physicsRow, /Física.*Primero.*Equivalencia pendiente de aprobación\s*$/s)
+      await navigate(certificate.url, '4,0')
+      biology.nota = '4.3'
+      const correctedCertificate = {...certificate, token: 'T'.repeat(24), event: 'academic.certificate.rectified'}
+      feed.data = [correctedCertificate, certificate]
+      feed.meta.total = 2
+      await openNotice(width, correctedCertificate, 'Nota del certificado rectificada')
+      await until("document.activeElement.innerText.includes('4,3')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Reconocida por certificado.*4,3/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      Object.assign(biology, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.2'})
+      await navigate(certificate.url, 'Cuenta la nota del colegio')
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del colegio.*3,2/s)
+      const schoolChoice = {...certificate, event: 'academic.grade.source.chosen', token: 'H'.repeat(24), resource_title: ''}
+      const certificateChoice = {...schoolChoice, token: 'S'.repeat(24)}
+      Object.assign(biology, {origen: 'externa', fuente_elegida: 'certificado', nota: '4.3'})
+      feed.data = [certificateChoice, schoolChoice, correctedCertificate, certificate]
+      feed.meta.total = 4
+      await openNotice(width, certificateChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del certificado')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del certificado.*4,3/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      await navigate(certificateChoice.url, 'Cuenta la nota del certificado')
+      const restoredSchoolChoice = {...schoolChoice, token: 'J'.repeat(24)}
+      Object.assign(biology, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.2'})
+      feed.data = [restoredSchoolChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, restoredSchoolChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del colegio')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del colegio.*3,2\s*$/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      const schoolBiologyRow = await evaluate('document.activeElement.innerText')
+      await navigate(restoredSchoolChoice.url, 'Equivalencia pendiente de aprobación')
+      Object.assign(physics, {estado: 'calculado', origen: 'externa', nota: '4.0'})
+      const physicsNotice = {...certificate, token: 'P'.repeat(24), subject: physics.materia,
+        url: '/account/overview?resultado=' + physics.token}
+      feed.data = [physicsNotice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsNotice, 'Nota reconocida por certificado')
+      await until("document.activeElement.innerText.includes('4,0')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Reconocida por certificado.*4,0\s*$/s)
+      const readBiologyRow = () => evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Biología')).innerText`)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      await navigate(physicsNotice.url, '4,0')
+      physics.nota = '4.2'
+      const physicsRevision = {...physicsNotice, token: 'U'.repeat(24), event: 'academic.certificate.rectified'}
+      feed.data = [physicsRevision, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsRevision, 'Nota del certificado rectificada')
+      await until("document.activeElement.innerText.includes('4,2')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Reconocida por certificado.*4,2\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      Object.assign(physics, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.6'})
+      const physicsSchoolChoice = {...schoolChoice, token: 'K'.repeat(24), subject: physics.materia, url: physicsNotice.url}
+      feed.data = [physicsSchoolChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await navigate(physicsSchoolChoice.url, '3,6')
+      assert.match(await readPhysicsRow(), /Física.*Primero.*Cuenta la nota del colegio.*3,6\s*$/s)
+      Object.assign(physics, {origen: 'externa', fuente_elegida: 'certificado', nota: '4.2'})
+      const physicsCertificateChoice = {...physicsSchoolChoice, token: 'Q'.repeat(24)}
+      feed.data = [physicsCertificateChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsCertificateChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del certificado')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Cuenta la nota del certificado.*4,2\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      await navigate(physicsCertificateChoice.url, 'Cuenta la nota del certificado')
+      Object.assign(physics, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.6'})
+      const restoredPhysicsChoice = {...physicsSchoolChoice, token: 'W'.repeat(24)}
+      feed.data = [restoredPhysicsChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, restoredPhysicsChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('3,6')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Cuenta la nota del colegio.*3,6\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      const movementToken = 'G'.repeat(24)
+      const movementNotice = {token: movementToken, event: 'enrollment.group.changed', resource_title: 'Primero / A',
+        subject: 'Primero / B', group: '', grade: null, year: null, effective_date: '2027-07-15',
+        created_at: '2027-07-16T13:00:00Z', url: '/account/overview?movimiento=' + movementToken}
+      fixtures['/api/notification-updates/movimientos/' + movementToken] = {data: {
+        origen: 'Primero / A', destino: 'Primero / B', fecha_efectiva: movementNotice.effective_date}}
+      feed.data = [movementNotice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await navigate('/account/overview', 'Mis resultados académicos')
+      const panel = 'section[aria-labelledby="student-movement-title"]'
+      await openNotice(width, movementNotice, 'Cambio de grupo', panel)
+      assert.match(await evaluate('document.activeElement.innerText'), /Grupo anterior.*Primero \/ A.*Grupo de destino.*Primero \/ B.*Fecha efectiva.*15.*julio.*2027/s)
+      await navigate(movementNotice.url, 'Primero / B')
+      assert.equal(await evaluate(`document.querySelector('${panel} time').dateTime`), '2027-07-15')
+      fixtures['/api/ingreso/mis-resultados'] = previousResults
       assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
     }
     assert.deepEqual(errors, [])
-    console.log('PASS: Ana sees recognized math grades and pending chemistry in her profile on desktop and mobile.')
+    console.log('PASS: Ana opens her group change on desktop and mobile, sees both groups and the effective date, and can reload the detail.')
   } else if (aulaHistoryMode) {
     for (const width of [1280, 390]) {
       await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
@@ -1540,7 +1794,7 @@ try {
     await runUserInputSmoke({navigate, evaluate, until, screenshot, command, fixture: usersApi, errors})
   } else if (intakeMode) {
     const run = process.argv.includes('--ingreso-workflow') ? runEnrollmentWorkflowSmoke : process.argv.includes('--ingreso-admin') ? runEnrollmentAdminSmoke : runEnrollmentSmoke
-    await run({navigate, evaluate, until, screenshot, command, fixture: intakeFixture, errors, apiReads, earlyPromotion: earlyPromotionMode, summaryOnly: process.argv.includes('--ingreso-summary')})
+    await run({navigate, evaluate, until, screenshot, command, fixture: intakeFixture, errors, apiReads, finalCertificate: finalCertificateMode, earlyPromotion: earlyPromotionMode, summaryOnly: process.argv.includes('--ingreso-summary')})
   } else if (aulaMode) {
     await navigate('/evaluacion/aula', 'Selecciona un grupo académico')
     assert.ok(await evaluate(`!document.body.innerText.includes('Docente de prueba')`), 'No debe cargar las aulas antes de elegir grupo.')
