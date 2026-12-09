@@ -1737,6 +1737,7 @@
     "header.user.myProfile":  "My Profile",
     "header.user.myStatements":  "My Statements",
     "header.user.mySubscription":  "My Subscription",
+    "header.menu.memberships":  "Memberships",
     "header.user.payments":  "Payments",
     "header.user.referrals":  "Referrals",
     "header.user.signOut":  "Sign Out",

@@ -43,11 +43,15 @@ for (const lang of ['es', 'en']) {
     }
     assert.ok(!html.includes(messages(lang)['header.menu.apps']))
   })
-  test(`platform navigation exposes audit but no school modules in ${lang}`, () => {
+  test(`platform navigation exposes audit and memberships in ${lang}`, () => {
     const html = getHeaderMenuHtml(intl(lang), {isPlatform: true})
     assert.ok(html.includes('data-kt-nav="/configuracion/auditoria"'))
+    assert.ok(html.includes('data-kt-nav="/configuracion/planes"'))
+    assert.ok(html.includes(messages(lang)['header.menu.memberships']))
+    assert.ok(!html.includes(messages(lang)['header.menu.apps']))
     assert.ok(html.includes('href="/configuracion/roles-permisos"'))
     assert.ok(!html.includes('data-kt-nav="/comunicacion/eventos"'))
+    assert.ok(!getHeaderMenuHtml(intl(lang), {isTenantUser: true}).includes('href="/configuracion/planes"'))
   })
 }
 test('dropdown escapes translated labels and route attributes', () => {

@@ -11,9 +11,31 @@ export function commercialFixture() {
   const catalog = {features: [...base,...Object.keys(rates)].map(key => ({key, label: `plan.f.${({nucleo:'nucleo',academico:'academico',comunicacion_basica:'comunicacionBasica',boletines_predefinidos:'presets',asistencia:'asistencia',preinformes:'preinformes',boletines_personalizables:'boletines',aula:'aula',soporte_prioritario:'soportePrioritario'})[key] ?? 'academico'}`, description:'plan.f.academico.desc', available: true})), limits: []}
   catalog.features = catalog.features.map(feature=>({...feature,description:feature.label+'.desc'}))
   catalog.features.push({key:'simat',label:'plan.f.simat',description:'plan.f.simat.desc',available:false})
+  const memberships = Array.from({length: 21}, (_, i) => ({slug: `colegio-${i + 1}`, name: `Institución ${i + 1}`,
+    plan: 'estandar', membership_status: 'active', subscription: {quote: {currency: 'COP', monthly_total: 91000}}}))
   const requests = []
   return {requests, middleware(req,res,next) {
     const url = new URL(req.url,'http://localhost')
+    const membershipPath = url.pathname.match(/^\/api\/colegios\/([^/]+)\/membership-status$/)
+    if (req.method === 'PATCH' && membershipPath) {
+      const school = memberships.find(row => row.slug === membershipPath[1])
+      let raw = ''
+      req.on('data', chunk => {raw += chunk})
+      req.on('end', () => {
+        school.membership_status = JSON.parse(raw).status
+        res.setHeader('Content-Type','application/json')
+        res.end(JSON.stringify({colegio: school}))
+      })
+      return
+    }
+    if (url.pathname === '/api/colegios' && url.searchParams.has('page')) {
+      const page = Number(url.searchParams.get('page'))
+      const perPage = Number(url.searchParams.get('per_page'))
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify({data: memberships.slice((page - 1) * perPage, page * perPage),
+        meta: {current_page: page, per_page: perPage, total: memberships.length, last_page: Math.ceil(memberships.length / perPage)}}))
+      return
+    }
     if (!url.pathname.startsWith('/api/plans') && url.pathname !== '/api/subscription/offers') return next()
     requests.push({method:req.method,path:url.pathname})
     res.setHeader('Content-Type','application/json')
@@ -40,11 +62,31 @@ export function commercialFixture() {
   }}
 }
 
-export async function runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests,sleep}) {
-  await navigate('/configuracion/planes','Estándar')
+export async function runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests,sleep,switchToSchool}) {
+  await navigate('/configuracion/colegios','Colegio de prueba')
+  await evaluate(`document.querySelector('#kt_header_user_menu_toggle button').click()`)
+  await until(`document.querySelector('#kt_header_user_menu_toggle .menu-sub-dropdown').classList.contains('show')`)
+  assert.equal(await evaluate(`document.querySelector('#kt_header_user_menu_toggle [data-kt-nav="/configuracion/planes"]')`),null)
+  assert.equal(await evaluate(`document.querySelector('#kt_header_user_menu_toggle').innerText.includes('Mi suscripción')`),false)
+  assert.equal(await evaluate(`!!document.querySelector('[data-bs-target="#kt_modal_upgrade_plan"], #kt_header_search, #kt_app_header .app-navbar .ki-calendar')`),false)
+  assert.equal(await evaluate(`document.querySelector('#kt_app_header_menu').innerText.includes('Aplicaciones')`),false)
+  const membershipsNav = '#kt_app_header_menu [data-kt-nav="/configuracion/planes"]'
+  assert.equal(await evaluate(`document.querySelector(${JSON.stringify(membershipsNav)}).innerText.trim()`),'Membresías')
+  await evaluate(`document.querySelector(${JSON.stringify(membershipsNav)}).click()`)
+  await until(`location.pathname === '/configuracion/planes' && document.body.innerText.includes('Institución 1')`)
+  await until(`document.querySelector('table').innerText.includes('91.000')`)
+  for (const [status, label] of [['pending','En espera'], ['suspended','Suspendida'], ['active','Activa']]) {
+    await evaluate(`document.querySelector('table tbody tr button').click()`)
+    await until(`!!document.querySelector('#membership-status')`)
+    await evaluate(`(()=>{const select=document.querySelector('#membership-status');select.value=${JSON.stringify(status)};select.dispatchEvent(new Event('change',{bubbles:true}));})()`)
+    await evaluate(`document.querySelector('[aria-labelledby="edit-membership-title"] button[type="submit"]').click()`)
+    await until(`!document.querySelector('#membership-status') && document.querySelector('table tbody tr .badge')?.textContent === ${JSON.stringify(label)}`)
+  }
+  await evaluate(`[...document.querySelectorAll('.pagination button')].find(button => button.innerText === '2').click()`)
+  await until(`document.querySelector('table tbody').innerText.includes('Institución 21')`)
   await until(`/1[.,]?500/.test(document.body.innerText)`)
   assert.equal(await evaluate(`document.body.innerText.includes('Esencial')`),false)
-  await evaluate(`[...document.querySelectorAll('button')].find(button=>button.textContent.includes('Editar')).click()`)
+  await evaluate(`[...document.querySelectorAll('button')].find(button=>button.textContent.includes('Editar plan')).click()`)
   await until(`!!document.querySelector('#kt_modal_plan_form')`)
   const coming = `([...document.querySelectorAll('#kt_modal_plan_form label')].find(label=>label.textContent.includes('SIMAT')).querySelector('input'))`
   assert.equal(await evaluate(`${coming}.disabled`),false,'Upcoming features can be selected for display.')
@@ -133,6 +175,9 @@ export async function runCommercialSmoke({navigate,evaluate,until,screenshot,com
   await screenshot('commercial-school-custom-contract',true)
   await evaluate(`document.querySelector('#kt_modal_create_colegio .modal-header .btn').click()`)
   await until(`!document.querySelector('#kt_modal_create_colegio.show')`)
+  switchToSchool()
+  await navigate('/configuracion/planes','Panel escolar')
+  assert.equal(await evaluate(`location.pathname === '/dashboard' && !document.querySelector('#kt_app_header_menu [data-kt-nav="/configuracion/planes"]')`),true)
   await evaluate(`document.querySelector('[data-bs-target="#kt_modal_upgrade_plan"]').click()`)
   await until(`document.querySelector('#kt_modal_upgrade_plan')?.classList.contains('show')`)
   await until(`document.querySelectorAll('#kt_modal_upgrade_plan [data-upgrade-select]').length === 3`)

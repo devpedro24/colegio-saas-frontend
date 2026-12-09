@@ -324,7 +324,7 @@ const Sidebar = () => {
       {/* end::Sidebar navbar */}
 
       {/* Shared upgrade modal; the mobile menu remains available without a campus rail. */}
-      <div className='d-lg-none flex-shrink-0 p-4 pt-2 pb-5'>
+      {currentUser && !currentUser.is_platform && !currentUser.is_superadmin && <div className='d-lg-none flex-shrink-0 p-4 pt-2 pb-5'>
         <button
           type='button'
           className='btn btn-primary w-100'
@@ -334,7 +334,7 @@ const Sidebar = () => {
         >
           {intl.formatMessage({id: 'header.navbar.upgrade'})}{' '}{intl.formatMessage({id: 'header.navbar.planWord'})}
         </button>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -2330,7 +2330,8 @@ try {
     assert.deepEqual(errors, [])
     console.log('PASS: startup and F5: 1 /me, 0 /onboarding/status; no uncaught errors.')
   } else if (commercialMode) {
-    await runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests:commercialApi.requests,sleep})
+    const switchToSchool = () => Object.assign(user, {is_platform: false, tenant_channel: 't'.repeat(24), roles: ['rector']})
+    await runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests:commercialApi.requests,sleep,switchToSchool})
   } else if (platformMode) {
     await runSedesPlatformSmoke({fixture:sedesApi,navigate,evaluate,until,command})
     assert.equal(await evaluate(`localStorage.getItem('colegio-saas.auth-token')`), null)

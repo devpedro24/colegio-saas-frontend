@@ -10,6 +10,7 @@ import type {
   ColegioSedeInput,
   CreateColegioInput,
   CreateColegioResponse,
+  MembershipStatus,
   RectorPasswordInfo,
   ResetPasswordResponse,
   UpdateColegioInput,
@@ -23,6 +24,25 @@ export function useColegios() {
   return useQuery({
     queryKey: COLEGIOS_KEY,
     queryFn: () => api.get<{data: Colegio[]}>('/colegios'),
+  })
+}
+
+export function usePagedColegios(page: number, perPage: number) {
+  return useQuery({
+    queryKey: [...COLEGIOS_KEY, 'list', page, perPage],
+    queryFn: () => api.get<{
+      data: Colegio[]
+      meta: {current_page: number; last_page: number; per_page: number; total: number}
+    }>(`/colegios?page=${page}&per_page=${perPage}`),
+  })
+}
+
+export function useUpdateMembershipStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({slug, status}: {slug: string; status: MembershipStatus}) =>
+      api.patch<{colegio: Colegio}>(`/colegios/${encodeURIComponent(slug)}/membership-status`, {status}),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: COLEGIOS_KEY}),
   })
 }
 

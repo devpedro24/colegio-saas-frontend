@@ -7,8 +7,7 @@ import {useAuth} from '../../../../app/modules/auth'
 import {useAuthz} from '../../../../app/modules/auth/core/authz'
 import {useImpersonation} from '../../../../app/modules/impersonation/impersonation.store'
 
-// Menu #kt_app_header_menu portado literal de demo46 (Home / Pages / Apps / Help con
-// mega-menus por hover). El comportamiento hover lo maneja KTMenu (data-kt-menu-trigger).
+// KTMenu controla los desplegables del menú principal.
 // i18n: el HTML se genera con intl (labels traducidos) antes de inyectarse.
 // El nav se arma por modo: plataforma (superadmin sin colegio activo) o colegio (tenant o
 // superadmin con un colegio activo). Al cambiar de modo se re-genera y se recablea KTMenu.
