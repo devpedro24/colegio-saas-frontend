@@ -179,7 +179,7 @@ test('attachment uploads refresh only the visible classroom content', () => {
     assert.equal(resourceForPath(path), 'aula-content')
   }
   for (const key of [['aula', 'classroom-token'], ['aula', 'recurso', 'resource-token'],
-    ['aula', 'entregas', 'resource-token']]) {
+    ['aula', 'entregas', 'resource-token'], ['aula', 'historial', 'year-token', 1]]) {
     assert.equal(shouldRefreshQuery(key, ['aula-content', 'audit'], 'tenant'), true, key.join('/'))
   }
   for (const key of [['aula', 'catalogo', 'year-token', 'group-token'], ['aula', 'planilla-destino', 'section-token'],
@@ -200,4 +200,15 @@ test('classroom updates refresh for publication, content and access changes, wit
   }
   assert.equal(shouldRefreshQuery(key, ['aula-grade'], 'platform'), false)
   assert.equal(refreshesIdentity(['aula-grade', 'aula-content']), false)
+})
+
+test('dashboard snapshots refresh for relevant changes in their own context', () => {
+  for (const change of ['events', 'attendance', 'structure', 'users', 'enrollment-intake']) {
+    assert.equal(shouldRefreshQuery(['school-dashboard'], [change], 'tenant'), true)
+    assert.equal(shouldRefreshQuery(['platform-dashboard'], [change], 'tenant'), false)
+  }
+  assert.equal(shouldRefreshQuery(['school-dashboard'], ['aula-attempt'], 'tenant'), false)
+  assert.equal(shouldRefreshQuery(['school-dashboard'], ['plans'], 'platform'), true)
+  assert.equal(shouldRefreshQuery(['platform-dashboard'], ['schools'], 'platform'), true)
+  assert.equal(shouldRefreshQuery(['platform-dashboard'], ['events'], 'platform'), false)
 })

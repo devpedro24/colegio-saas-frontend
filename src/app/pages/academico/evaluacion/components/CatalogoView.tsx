@@ -145,7 +145,7 @@ export const CatalogoView = ({reportsOnly = false, reportActions}: {reportsOnly?
           <tbody>{enrollments.map((m, index) => <tr key={m.id}>
             <td className='text-muted'>{enrollmentOffset + index + 1}</td><td className='fw-semibold'>{m.nombre_lista ?? m.estudiante.name}</td><td>{m.grupo?.grado.nombre} / {m.grupo?.nombre}</td>
             <td className='text-end'><div className='d-flex flex-wrap justify-content-end gap-2'>
-              {canRecover && m.tiene_resultados_reprobados && <button className='btn btn-light-info btn-sm report-student-action' disabled={!m.url_token}
+              {canRecover && (m.tiene_resultados_reprobados || m.tiene_historial_recuperaciones) && <button className='btn btn-light-info btn-sm report-student-action' disabled={!m.url_token}
                 aria-label={t('evaluacion.recuperaciones.title')} title={t('evaluacion.recuperaciones.title')}
                 onClick={() => navigate(`/evaluacion/recuperaciones/${m.url_token}?desde=boletines`)}><i className='bi bi-arrow-repeat d-sm-none' aria-hidden='true' /><span className='d-none d-sm-inline'>{t('evaluacion.recuperaciones.title')}</span></button>}
               {data.can_view_reports && <button className='btn btn-light-primary btn-sm report-student-action' disabled={!m.url_token}

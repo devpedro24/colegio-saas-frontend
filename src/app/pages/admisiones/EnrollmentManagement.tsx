@@ -3,7 +3,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import {useIntl} from 'react-intl'
 import {api} from '@/lib/api/client'
-import {useAuthz} from '@/app/modules/auth/core/authz'
+import {useSchoolAuthz} from '@/app/modules/auth/core/useSchoolAuthz'
 import {useToast} from '@/lib/ui/toast'
 import {AcademicPageHeader} from '@/app/shared/components/AcademicPageHeader'
 import {CampaignPreview} from './CampaignPreview'
@@ -27,6 +27,8 @@ type Notice = {
   key: string
   email: string
   asunto: string
+  estado?: string
+  solicitud_token?: string | null
   enviada_en?: string
   creada_en: string
   contenido?: string
@@ -34,6 +36,7 @@ type Notice = {
 const statusFilters = [
   'pin_pendiente',
   'borrador',
+  'por_revisar',
   'enviada',
   'revision',
   'correcciones',
@@ -53,7 +56,7 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
     toast = useToast(),
     qc = useQueryClient(),
     scope = useEnrollmentScope()
-  const {hasPermission} = useAuthz(),
+  const {hasPermission} = useSchoolAuthz(),
     [params, setParams] = useSearchParams()
   const can = (action: string) => hasPermission(`ingreso.${action}`)
   const states = getEnrollmentStates(intl)
@@ -62,7 +65,6 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
   const canEnroll = hasPermission('academico.matriculas.gestionar')
   const canIntake = ['ver', 'configurar', 'revisar', 'decidir', 'asignar'].some(can)
   const [campaign, setCampaign] = useState(''),
-    [state, setState] = useState(''),
     [grade, setGrade] = useState('')
   const [search, setSearch] = useState(''),
     [query, setQuery] = useState(''),
@@ -80,15 +82,24 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
     staleTime: 30000,
   })
   const activeCampaign = catalog.data?.campanas.find((item) => item.url_token === campaign)
+  const state = params.get('estado') ?? ''
+  const pendingOnly = params.get('pendientes') === '1'
+  const updateFilter = (key: 'estado' | 'solicitud', value?: string) => setParams(current => {
+    const next = new URLSearchParams(current)
+    if (key === 'estado') next.delete('pendientes')
+    if (value) next.set(key, value)
+    else next.delete(key)
+    return next
+  })
   const listState = tab === 'pins' ? 'pin_pendiente' : state
   const path = campaign ? `/ingreso/campanas/${campaign}/solicitudes` : '/ingreso/solicitudes'
   const list = useQuery({
-    queryKey: ['ingreso', scope, 'solicitudes', campaign, listState, grade, query, page],
+    queryKey: ['ingreso', scope, 'solicitudes', campaign, listState, grade, query, page, pendingOnly],
     enabled: can('ver') && ['applications', 'pins'].includes(tab),
     staleTime: 15000,
     queryFn: () =>
       api.get<ApplicationsPage>(
-        `${path}?${new URLSearchParams({page: String(page), estado: listState, grado_token: grade, buscar: query})}`,
+        `${path}?${new URLSearchParams({page: String(page), estado: listState, grado_token: grade, buscar: query, pendientes: pendingOnly ? '1' : '0'})}`,
       ),
   })
   const applicationToken = params.get('solicitud') ?? ''
@@ -117,6 +128,8 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
     }
   }
   const update = async (next: Application) => {
+    const previous = qc.getQueryData<{data: Application}>(['ingreso', scope, 'solicitud', next.url_token])?.data
+    const gradeChanged = previous && (previous.grado_aprobado_token ?? previous.grado_token) !== (next.grado_aprobado_token ?? next.grado_token)
     qc.setQueryData(['ingreso', scope, 'solicitud', next.url_token], {
       ...qc.getQueryData<{data: Application; grupos: ApplicationsPage['grupos']}>(['ingreso', scope, 'solicitud', next.url_token]),
       data: next,
@@ -126,13 +139,13 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
       qc.invalidateQueries({queryKey: ['ingreso', scope, 'notificaciones']}),
       qc.invalidateQueries({queryKey: ['ingreso', scope, 'catalogo']}),
       qc.invalidateQueries({queryKey: ['matriculas']}),
+      ...(gradeChanged ? [qc.invalidateQueries({queryKey: ['ingreso', scope, 'solicitud', next.url_token], exact: true})] : []),
     ])
     toast.success(t('saved'))
   }
   const changeTab = (next: string) => {
     navigate(`/admisiones/${sectionPaths[next]}`)
     setPage(1)
-    setState('')
   }
   const counts = catalog.data?.conteos ?? list.data?.conteos ?? {}
   const metrics = [
@@ -186,13 +199,14 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
         detail.data ? (
           <EnrollmentApplication
             key={applicationToken}
+            onMailReview={() => void qc.invalidateQueries({queryKey: ['ingreso', scope, 'notificaciones']})}
             application={detail.data.data}
             groups={detail.data.grupos ?? list.data?.grupos ?? []}
             can={can}
             busy={busy}
             run={run}
             update={update}
-            back={() => setParams({})}
+            back={() => updateFilter('solicitud')}
           />
         ) : (
           <section className='intake-card' role='status'>
@@ -262,14 +276,14 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
                       disabled={tab === 'pins'}
                       value={listState}
                       onChange={(e) => {
-                        setState(e.target.value)
+                        updateFilter('estado', e.target.value)
                         setPage(1)
                       }}
                     >
                       <option value=''>{t('allStates')}</option>
                       {statusFilters.map((value) => (
                         <option key={value} value={value}>
-                          {states[value]}
+                          {value === 'por_revisar' ? intl.formatMessage({id: 'schoolDashboard.taskReview'}) : states[value]}
                         </option>
                       ))}
                     </select>
@@ -368,7 +382,7 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
                             <button
                               className='btn btn-sm btn-light-primary'
                               disabled={busy}
-                              onClick={() => setParams({solicitud: item.url_token})}
+                              onClick={() => updateFilter('solicitud', item.url_token)}
                             >
                               <IntakeIcon name='folder2-open' />
                               {t('openApplication')}
@@ -500,7 +514,7 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
                         <div className='intake-heading'>
                           <h3>{notice.asunto}</h3>
                           <span className={`intake-badge ${notice.enviada_en ? 'text-success' : ''}`}>
-                            {t(notice.enviada_en ? 'delivered' : 'queued')}
+                            {notice.enviada_en ? t('delivered') : intl.formatMessage({id: 'mailReview.status.' + (notice.estado ?? 'pendiente')})}
                           </span>
                         </div>
                         <p className='intake-muted'>
@@ -511,6 +525,10 @@ export default function EnrollmentManagement({section = 'applications'}: {sectio
                             timeZone: catalog.data?.zona_horaria,
                           })}
                         </p>
+                        {notice.estado === 'en_revision' && notice.solicitud_token && can('correos.revisar') && <button type='button'
+                          className='btn btn-sm btn-light-primary' onClick={() => setParams({solicitud: notice.solicitud_token!})}>
+                          {t('openApplication')}
+                        </button>}
                         {notice.contenido && <p style={{whiteSpace: 'pre-wrap'}}>{notice.contenido}</p>}
                       </article>
                     ))}

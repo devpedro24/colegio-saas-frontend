@@ -11,6 +11,7 @@ export type ColegioPlan = string
  * configuring; se deja abierto (| string) para no romper con estados nuevos.
  */
 export type ColegioStatus = 'active' | 'configuring' | 'provisioning' | 'suspended' | string
+export type MembershipStatus = 'active' | 'suspended' | 'pending'
 
 /**
  * Un colegio / institucion tal como lo devuelve el backend (metodo present()).
@@ -25,6 +26,7 @@ export interface Colegio {
   nit: string | null
   plan: ColegioPlan
   status: ColegioStatus
+  membership_status: MembershipStatus
   subdomain: string
   created_at: string | null
 }

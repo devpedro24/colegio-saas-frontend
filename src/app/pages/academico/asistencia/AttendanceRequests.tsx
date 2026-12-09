@@ -123,7 +123,7 @@ export function TeacherCorrectionForm({classes, assignment, date}: {classes: Att
   </div></section>
 }
 
-export function AttendanceRequestInbox({scope}: {scope: 'propias' | 'docente' | 'aprobacion'}) {
+export function AttendanceRequestInbox({scope, pendingOnly = false}: {scope: 'propias' | 'docente' | 'aprobacion'; pendingOnly?: boolean}) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({id})
   const toast = useToast()
@@ -133,7 +133,8 @@ export function AttendanceRequestInbox({scope}: {scope: 'propias' | 'docente' | 
   const [approval, setApproval] = useState<AttendanceRequest | null>(null)
   const [approvalError, setApprovalError] = useState('')
   const submitting = useRef(false)
-  const status = scope === 'aprobacion' && !showAll ? 'pendiente_aprobacion' : undefined
+  const status = scope === 'aprobacion' && (pendingOnly || !showAll) ? 'pendiente_aprobacion'
+    : scope === 'docente' && pendingOnly ? 'revision_docente' : undefined
   const query = useAttendanceRequests(scope, page, status)
   const review = useReviewAttendanceRequest()
   const resolve = useResolveAttendanceRequest()
@@ -170,7 +171,7 @@ export function AttendanceRequestInbox({scope}: {scope: 'propias' | 'docente' | 
   return <section className='card mb-6'><div className='card-body'>
     <div className='d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'>
       <h2 className='fs-4 fw-bold mb-0'>{t(title)}</h2>
-      {scope === 'aprobacion' && <label className='form-check form-switch form-check-custom form-check-solid'>
+      {scope === 'aprobacion' && !pendingOnly && <label className='form-check form-switch form-check-custom form-check-solid'>
         <input className='form-check-input' type='checkbox' checked={showAll}
           onChange={event => {setShowAll(event.target.checked); setPage(1)}} />
         <span className='form-check-label'>{t('attendance.showAllRequests')}</span>

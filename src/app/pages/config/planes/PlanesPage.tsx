@@ -6,6 +6,7 @@ import {Content} from '../../../../_metronic/layout/components/content'
 import {usePlanes} from './planes.api'
 import {Plan, PlanLimit} from './planes.types'
 import {PlanFormDialog} from './components/PlanFormDialog'
+import {Memberships} from './Memberships'
 import './commercial.scss'
 
 const PlanesPage: FC = () => {
@@ -48,18 +49,19 @@ const PlanesPage: FC = () => {
 
   return (
     <>
-      <PageTitle breadcrumbs={configBreadCrumbs}>{t('common.plans')}</PageTitle>
+      <PageTitle breadcrumbs={configBreadCrumbs}>{t('header.menu.memberships')}</PageTitle>
       <Content>
         <div className='plans-management'>
         {/* begin::Cabecera */}
         <div className='card mb-6'>
           <div className='card-body d-flex flex-column py-6'>
-            <h3 className='fw-bold text-gray-900 mb-1'>{t('common.plans')}</h3>
-            <span className='text-muted fs-7'>{t('planes.subtitle')}</span>
+            <h1 className='fw-bold text-gray-900 mb-0'>{t('header.menu.memberships')}</h1>
           </div>
 
         </div>
         {/* end::Cabecera */}
+        <Memberships plans={planes} />
+        <h2 className='fw-bold text-gray-900 mb-5'>{t('commercial.planCatalog')}</h2>
 
         {/* Loading */}
         {isLoading && (

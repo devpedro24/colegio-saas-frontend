@@ -24,7 +24,7 @@ export default defineConfig({
       // (changeOrigin: false), para que el backend resuelva el tenant por el
       // subdominio. Asi evitamos CORS en desarrollo.
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: `http://127.0.0.1:${process.env.GIRGIT_BACKEND_PORT || '8000'}`,
         changeOrigin: false,
       },
     },

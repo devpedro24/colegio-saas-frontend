@@ -20,7 +20,6 @@ export const getNavbarHtml = (
     canViewSubscription?: boolean
     userEmail?: string
     planLabel?: string
-    showQuickIcons?: boolean
     canConfigureInstitution?: boolean
     canManageCampuses?: boolean
     canConfigureMail?: boolean
@@ -30,10 +29,6 @@ export const getNavbarHtml = (
   }
 ) => {
   const t = (id: string) => intl.formatMessage({id})
-  const tv = (id: string, values: Record<string, any>) =>
-    intl.formatMessage({id}, values)
-  // Search and quick tools are platform-only; schools have their own notification menu.
-  const showQuickIcons = opts?.showQuickIcons !== false
   const showInstitutionalSettings =
     opts?.canConfigureInstitution === true || opts?.canManageCampuses === true || opts?.canConfigureMail === true || opts?.canConfigureEnrollment === true || opts?.canConfigureBulletins === true || opts?.canConfigureIndicators === true
   const name = escapeUserHtml(opts?.userName || t('account.user'))
@@ -42,16 +37,17 @@ export const getNavbarHtml = (
   const initials = escapeUserHtml(userInitials(opts?.userName))
   const avatar = opts?.userAvatar?.startsWith('/api/account/photo?v=') ? `<img class="account-avatar" src="${escapeUserHtml(opts.userAvatar)}" alt="" style="width:100%;height:100%;object-fit:cover" />` : null
   return String.raw`
-								${opts?.minimal || !opts?.canUpgradePlan ? '' : String.raw`<!--begin::Invite-->
+								${!opts?.minimal && opts?.canUpgradePlan ? String.raw`<!--begin::Invite-->
 								<div class="align-items-center ms-1 ms-lg-3 d-none d-lg-flex">
 									<a href="#" class="btn btn-flex flex-center btn-primary h-35px h-md-40px" data-bs-toggle="modal" data-bs-target="#kt_modal_upgrade_plan">${t(
 										'header.navbar.upgrade'
 									)}
 									<span class="d-none d-sm-block ps-1">${t('header.navbar.planWord')}</span></a>
 								</div>
-								<!--end::Invite-->`}
+								<!--end::Invite-->` : ''}
 
-								${showQuickIcons ? String.raw`<!--begin::Search-->
+								${/* Reactivar cuando la búsqueda tenga una fuente de datos.
+								String.raw`<!--begin::Search-->
 								<div class="app-navbar-item align-items-stretch ms-1 ms-lg-3">
 									<!--begin::Search-->
 									<div id="kt_header_search" class="header-search d-flex align-items-stretch" data-kt-search-keypress="true" data-kt-search-min-length="2" data-kt-search-enter="enter" data-kt-search-layout="menu" data-kt-menu-trigger="auto" data-kt-menu-overflow="false" data-kt-menu-permanent="true" data-kt-menu-placement="bottom-end">
@@ -785,104 +781,9 @@ export const getNavbarHtml = (
 									<!--end::Search-->
 								</div>
 								<!--end::Search-->
-								` : ''}
+								` */ ''}
         ${opts?.minimal ? '' : NAVBAR_NOTIFICATIONS_SLOT}
-        ${showQuickIcons ? String.raw`
-								<!--begin::Quick links-->
-								<div class="app-navbar-item ms-1 ms-lg-3">
-									<!--begin::Menu- wrapper-->
-									<div class="btn btn-icon btn-custom btn-color-white btn-active-color-primary w-35px h-35px w-md-40px h-md-40px" data-kt-menu-trigger="{default: 'click', lg: 'hover'}" data-kt-menu-attach="parent" data-kt-menu-placement="bottom-end">
-										<i class="ki-duotone ki-calendar fs-1">
-											<span class="path1"></span>
-											<span class="path2"></span>
-										</i>
-									</div>
-									<!--begin::Menu-->
-									<div class="menu menu-sub menu-sub-dropdown menu-column ${NAVBAR_DROPDOWN_WIDTH_CLASSES}" data-kt-menu="true">
-										<!--begin::Heading-->
-										<div class="d-flex flex-column flex-center bgi-no-repeat rounded-top px-9 py-10" style="background-image:url('/media/misc/menu-header-bg.jpg')">
-											<!--begin::Title-->
-											<h3 class="text-white fw-semibold mb-3">${t(
-                        'header.quicklinks.title'
-                      )}</h3>
-											<!--end::Title-->
-											<!--begin::Status-->
-											<span class="badge bg-primary text-inverse-primary py-2 px-3">${tv(
-												'header.quicklinks.pendingTasks',
-												{count: 25}
-											)}</span>
-											<!--end::Status-->
-										</div>
-										<!--end::Heading-->
-										<!--begin:Nav-->
-										<div class="row g-0">
-											<!--begin:Item-->
-											<div class="col-6">
-												<a href="#" class="d-flex flex-column flex-center h-100 p-6 bg-hover-light border-end border-bottom">
-													<i class="ki-duotone ki-dollar fs-3x text-primary mb-2">
-														<span class="path1"></span>
-														<span class="path2"></span>
-														<span class="path3"></span>
-													</i>
-													<span class="fs-5 fw-semibold text-gray-800 mb-0">${t('header.quicklinks.accounting')}</span>
-													<span class="fs-7 text-gray-500">${t('header.menu.ecommerce')}</span>
-												</a>
-											</div>
-											<!--end:Item-->
-											<!--begin:Item-->
-											<div class="col-6">
-												<a href="#" class="d-flex flex-column flex-center h-100 p-6 bg-hover-light border-bottom">
-													<i class="ki-duotone ki-sms fs-3x text-primary mb-2">
-														<span class="path1"></span>
-														<span class="path2"></span>
-													</i>
-													<span class="fs-5 fw-semibold text-gray-800 mb-0">${t('header.quicklinks.administration')}</span>
-													<span class="fs-7 text-gray-500">${t('header.quicklinks.console')}</span>
-												</a>
-											</div>
-											<!--end:Item-->
-											<!--begin:Item-->
-											<div class="col-6">
-												<a href="#" class="d-flex flex-column flex-center h-100 p-6 bg-hover-light border-end">
-													<i class="ki-duotone ki-abstract-41 fs-3x text-primary mb-2">
-														<span class="path1"></span>
-														<span class="path2"></span>
-													</i>
-													<span class="fs-5 fw-semibold text-gray-800 mb-0">${t('header.menu.projects')}</span>
-													<span class="fs-7 text-gray-500">${t('header.quicklinks.pendingTasksLabel')}</span>
-												</a>
-											</div>
-											<!--end:Item-->
-											<!--begin:Item-->
-											<div class="col-6">
-												<a href="#" class="d-flex flex-column flex-center h-100 p-6 bg-hover-light">
-													<i class="ki-duotone ki-briefcase fs-3x text-primary mb-2">
-														<span class="path1"></span>
-														<span class="path2"></span>
-													</i>
-													<span class="fs-5 fw-semibold text-gray-800 mb-0">${t('header.menu.customers')}</span>
-													<span class="fs-7 text-gray-500">${t('header.quicklinks.latestCases')}</span>
-												</a>
-											</div>
-											<!--end:Item-->
-										</div>
-										<!--end:Nav-->
-										<!--begin::View more-->
-										<div class="py-2 text-center border-top">
-											<a href="#" class="btn btn-color-gray-600 btn-active-color-primary">${t(
-												'header.navbar.viewAll'
-											)}
-											<i class="ki-duotone ki-arrow-right fs-5">
-												<span class="path1"></span>
-												<span class="path2"></span>
-											</i></a>
-										</div>
-										<!--end::View more-->
-									</div>
-									<!--end::Menu-->
-									<!--end::Menu wrapper-->
-								</div>
-								<!--end::Quick links-->` : ''}
+
 								<!--begin::User menu-->
 								<div class="app-navbar-item ms-1 ms-lg-5" id="kt_header_user_menu_toggle">
 									<!--begin::Menu wrapper-->
@@ -1067,6 +968,16 @@ ${plan ? `<span class="badge badge-light-primary align-self-start mt-2 text-wrap
 													</span>
 												</a>
 												</div>` : ''}
+												${opts?.canManageCampuses ? String.raw`
+												<div class="menu-item">
+													<a href="/ajustes-institucionales/sedes" data-kt-nav="/ajustes-institucionales/sedes" class="menu-link institutional-menu__item">
+														<span class="institutional-menu__icon" aria-hidden="true"><i class="ki-solid ki-geolocation fs-2"></i></span>
+														<span class="institutional-menu__copy">
+															<span class="institutional-menu__title">${t('academico.config.tab.sedes')}</span>
+															<span class="institutional-menu__description">${t('header.user.campusesHint')}</span>
+														</span>
+													</a>
+												</div>` : ''}
 												${opts?.canConfigureMail ? String.raw`
                         <div class="menu-item">
                           <a href="/ajustes-institucionales/correo" data-kt-nav="/ajustes-institucionales/correo" class="menu-link institutional-menu__item">
@@ -1107,16 +1018,6 @@ ${plan ? `<span class="badge badge-light-primary align-self-start mt-2 text-wrap
                             </span>
                           </a>
                         </div>` : ''}
-												${opts?.canManageCampuses ? String.raw`
-												<div class="menu-item">
-													<a href="/ajustes-institucionales/sedes" data-kt-nav="/ajustes-institucionales/sedes" class="menu-link institutional-menu__item">
-														<span class="institutional-menu__icon" aria-hidden="true"><i class="ki-solid ki-geolocation fs-2"></i></span>
-														<span class="institutional-menu__copy">
-															<span class="institutional-menu__title">${t('academico.config.tab.sedes')}</span>
-															<span class="institutional-menu__description">${t('header.user.campusesHint')}</span>
-														</span>
-													</a>
-												</div>` : ''}
 											</div>
 										</div>
 										<!--end::Institutional settings-->` : ''}

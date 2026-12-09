@@ -16,7 +16,7 @@ function render(query,locale='es'){
   let queryOptions,total
   const module={exports:{}}
   const mocks={react:{...React,useEffect:effect=>effect()},'react/jsx-runtime':require('react/jsx-runtime'),
-    '@tanstack/react-query':{useQuery:options=>{queryOptions=options;return query}},
+    '@tanstack/react-query':{useQuery:options=>{queryOptions=options;return query},useQueryClient:()=>({})},
     'react-intl':{useIntl:()=>({locale,formatDate:()=> '6 nov 2026',formatTime:()=> '10:00'})},
     'react-router-dom':{Link:({to,children,...props})=>React.createElement('a',{href:to,...props},children)},
     '@/lib/api/client':{api:{get:path=>path}},'./notificationUpdates.messages.json':{default:copy},'./notification-updates.css':{}}
@@ -47,6 +47,19 @@ test('grade notices link to the resource without carrying a grade or student ide
 test('unsafe, external and numeric resource destinations never become links',()=>{
   for(const url of ['https://example.test','//example.test','javascript:alert(1)','/evaluacion/aula/recursos/123',route+'?next=https://example.test']){
     assert.doesNotMatch(render(query([notice('aula.resource.updated',url)])).html,/href=/,url)
+  }
+})
+test('internal equivalences link only to one opaque student result',()=>{
+  const url='/account/overview?resultado='+token
+  const row={...notice('academic.equivalence.recognized',url),resource_title:'Lengua Castellana',subject:'Lenguaje',period:'Primero'}
+  for(const locale of ['es','en']){
+    const html=render(query([row]),locale).html
+    assert.ok(html.includes(copy[locale].equivalenceApproved))
+    assert.ok(html.includes(`href="${url}"`))
+    assert.match(html,/Lengua Castellana → Lenguaje/)
+  }
+  for(const unsafe of [url+'&next=otro','/account/overview?resultado=1',route]){
+    assert.doesNotMatch(render(query([{...row,url:unsafe}])).html,/href=/)
   }
 })
 test('attendance notices are translated, dated and link to attendance; rejections are red',()=>{

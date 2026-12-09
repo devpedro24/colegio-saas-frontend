@@ -19,8 +19,12 @@ export async function runMobileNavigationSmoke({platform,teacher,evaluate,until,
     await until(`document.querySelector('#kt_app_sidebar_menu [aria-current="page"]')?.closest('.menu-sub')?.parentElement.classList.contains('show')`)
     await until(`(()=>{const r=document.querySelector('#kt_app_sidebar').getBoundingClientRect();return r.left>=-1 && r.width>240 && r.right<=innerWidth})()`)
     const footer = '#kt_app_sidebar [data-bs-target="#kt_modal_upgrade_plan"]'
-    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(footer)}).innerText.trim()`),'Mejorar plan')
-    assert.ok(await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(footer)}).getBoundingClientRect();return r.bottom<=innerHeight && r.top>innerHeight-150})()`),'Upgrade remains visible at the bottom.')
+    if (platform || teacher) {
+      assert.equal(await evaluate(`document.querySelector(${JSON.stringify(footer)}) === null`),true)
+    } else {
+      assert.equal(await evaluate(`document.querySelector(${JSON.stringify(footer)}).innerText.trim()`),'Mejorar plan')
+      assert.ok(await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(footer)}).getBoundingClientRect();return r.bottom<=innerHeight && r.top>innerHeight-150})()`),'Upgrade remains visible at the bottom.')
+    }
     if (width === 390) await screenshot(`navigation-${role}-drawer-mobile`)
 
     await click('.drawer-overlay')
@@ -39,13 +43,18 @@ export async function runMobileNavigationSmoke({platform,teacher,evaluate,until,
     await click('#kt_app_sidebar_mobile_toggle')
     await until(opened)
     await until(active(second))
-    await click(footer)
-    await until(`document.querySelector('#kt_modal_upgrade_plan')?.classList.contains('show') && !(${opened})`)
-    await until(`!!document.querySelector('#kt_modal_upgrade_plan [data-bs-dismiss="modal"]')`)
-    await until(`getComputedStyle(document.querySelector('#kt_modal_upgrade_plan')).opacity === '1'`)
-    await sleep(350)
-    await click('#kt_modal_upgrade_plan [data-bs-dismiss="modal"]')
-    await until(`getComputedStyle(document.querySelector('#kt_modal_upgrade_plan')).display === 'none' && !document.querySelector('.modal-backdrop')`)
+    if (platform || teacher) {
+      await click('.drawer-overlay')
+      await until(`!(${opened}) && !document.querySelector('.drawer-overlay')`)
+    } else {
+      await click(footer)
+      await until(`document.querySelector('#kt_modal_upgrade_plan')?.classList.contains('show') && !(${opened})`)
+      await until(`!!document.querySelector('#kt_modal_upgrade_plan [data-bs-dismiss="modal"]')`)
+      await until(`getComputedStyle(document.querySelector('#kt_modal_upgrade_plan')).opacity === '1'`)
+      await sleep(350)
+      await click('#kt_modal_upgrade_plan [data-bs-dismiss="modal"]')
+      await until(`getComputedStyle(document.querySelector('#kt_modal_upgrade_plan')).display === 'none' && !document.querySelector('.modal-backdrop')`)
+    }
 
     const bell = '#kt_app_header button[aria-label="Notificaciones"]'
     await click(bell)
@@ -69,7 +78,7 @@ export async function runMobileNavigationSmoke({platform,teacher,evaluate,until,
     await sleep(700)
     await click('#kt_app_sidebar_mobile_toggle')
     await until(opened)
-    assert.equal(await evaluate(`document.querySelector('#kt_app_sidebar [data-bs-target="#kt_modal_upgrade_plan"]').innerText.trim()`),'Upgrade Plan')
+    assert.equal(await evaluate(`document.querySelector('#kt_app_sidebar [data-bs-target="#kt_modal_upgrade_plan"]') === null`),true)
     await click('.drawer-overlay')
     await until(`!(${opened}) && !document.querySelector('.drawer-overlay')`)
   }

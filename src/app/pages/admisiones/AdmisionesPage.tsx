@@ -2,12 +2,12 @@ import {Route, Routes, Navigate} from 'react-router-dom'
 import {useIntl} from 'react-intl'
 import {Content} from '@/_metronic/layout/components/content'
 import {PageTitle} from '@/_metronic/layout/core'
-import {useAuthz} from '@/app/modules/auth/core/authz'
+import {useSchoolAuthz} from '@/app/modules/auth/core/useSchoolAuthz'
 import EnrollmentManagement from './EnrollmentManagement'
 import CampaignPage from './CampaignPage'
 
 export default function AdmisionesPage() {
-  const intl = useIntl(), {hasPermission} = useAuthz()
+  const intl = useIntl(), {hasPermission} = useSchoolAuthz()
   const read = hasPermission('ingreso.ver'), configure = hasPermission('ingreso.configurar')
   const intake = ['ingreso.ver', 'ingreso.configurar', 'ingreso.revisar', 'ingreso.decidir', 'ingreso.asignar'].some(hasPermission)
   const enrolled = hasPermission('academico.matriculas.gestionar')

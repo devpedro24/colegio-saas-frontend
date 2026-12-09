@@ -23,6 +23,7 @@ import {TenantOnboardingGate} from '../modules/onboarding/TenantOnboardingGate'
 const {BASE_URL} = import.meta.env
 const PublicEnrollmentPage = lazy(() => import('../pages/admisiones/PublicEnrollmentPage'))
 const AuthPage = lazy(() => import('../modules/auth/AuthPage').then(module => ({default: module.AuthPage})))
+const VerifyCertificate = lazy(() => import('../pages/admisiones/VerifyCertificate'))
 
 const AppRoutes: FC = () => {
   const {currentUser} = useAuth()
@@ -30,12 +31,15 @@ const AppRoutes: FC = () => {
   return (
     <BrowserRouter basename={BASE_URL}>
       <Routes>
+        <Route path='/verificar-constancia' element={<Suspense fallback={<p>Cargando verificación…</p>}><VerifyCertificate /></Suspense>} />
         <Route element={<App />}>
           <Route path='error/*' element={<ErrorsPage />} />
           <Route path='logout' element={<Logout />} />
           <Route path='ingreso/:campaign?' element={<Suspense fallback={<p>Cargando portal…</p>}><PublicEnrollmentPage /></Suspense>} />
           {currentUser ? (
             <>
+              {currentUser.roles?.includes('estudiante') && <Route path='mi-renovacion/:renewalToken'
+                element={<Suspense fallback={<p>Cargando tu trámite…</p>}><PublicEnrollmentPage /></Suspense>} />}
               <Route path='/*' element={currentUser.is_platform
                 ? <PrivateRoutes key={`${currentUser.id}:${activeColegio?.slug ?? 'account'}`} />
                 : <TenantOnboardingGate />} />

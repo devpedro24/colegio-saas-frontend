@@ -13,6 +13,7 @@ export interface Matricula {
   id: string
   url_token: string
   tiene_resultados_reprobados?: boolean
+  tiene_historial_recuperaciones?: boolean
   estudiante_id: string
   grupo_id: string
   ano_lectivo_id: string
@@ -84,7 +85,11 @@ export interface ResultadoEstudiante {
   display_value?: string
   aprobado?: boolean
   estado: 'calculado' | 'pendiente'
-  origen?: 'manual' | 'recuperacion'
+  certificado_recibido?: boolean
+  origen?: 'manual' | 'recuperacion' | 'colegio' | 'pendiente_eleccion' | 'externa' | 'valoracion' | 'traslado' | 'sin_equivalencia' | 'pendiente_certificado' | 'pendiente_traslado' | 'pendiente_consolidacion' | 'consolidacion'
+  resultado_tramo?: Omit<ResultadoEstudiante, 'matricula_id' | 'resultado_tramo'>
+  actividades_apoyo?: {actividad_token: string; fecha_entrega: string}[]
+  intervalos_grupo?: {desde: string; hasta: string}[]
   manual_version?: number
   manual_actualizado_en?: string
   motivo?: string
@@ -96,7 +101,7 @@ export interface ResultadoEstudiante {
 export interface PlanillaResponse {
   editable: boolean
   requiere_motivo: boolean
-  permisos: {crear: boolean; editar: boolean; eliminar: boolean; configurar: boolean}
+  permisos: {crear: boolean; editar: boolean; eliminar: boolean; configurar: boolean; proponer_equivalencias?: boolean}
   secciones: SeccionPlanilla[]
   usa_preinformes: boolean
   modo_preinformes: 'SIMPLE_AVERAGE' | 'WEIGHTED_AVERAGE' | null

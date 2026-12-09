@@ -39,6 +39,13 @@ const dependencies: Record<string, string[]> = {
 
 export function shouldRefreshQuery(key: readonly unknown[], resources: readonly string[], scope: RealtimeScope): boolean {
   const root = String(key[0])
+  if (root === 'platform-dashboard') return scope === 'platform' && resources.some(r => ['all', 'access', 'schools', 'plans'].includes(r))
+  if (root === 'school-dashboard') return resources.some(r => scope === 'platform'
+    ? ['plans', 'rbac', 'access', 'schools'].includes(r)
+    : ['all', 'access', 'plans', 'rbac', 'users', 'academic', 'structure', 'curriculum', 'schedule',
+      'attendance', 'enrollment-intake', 'events', 'institution', 'aula', 'evaluation', 'audit'].includes(r))
+  if (root === 'dashboard-pendientes') return scope === 'tenant' && resources.some(resource =>
+    ['all', 'access', 'rbac', 'users', 'plans', 'academic', 'schedule', 'structure', 'attendance', 'enrollment-intake'].includes(resource))
   if (root === 'notification-updates') return scope === 'tenant' && resources.some(resource =>
     ['all', 'access', 'rbac', 'users', 'academic', 'structure', 'curriculum', 'schedule', 'aula', 'aula-grade', 'aula-content', 'attendance', 'events', 'enrollment-intake', 'plans'].includes(resource))
   if (scope === 'tenant' && platformRoots.has(root)) return false
@@ -54,7 +61,7 @@ export function shouldRefreshQuery(key: readonly unknown[], resources: readonly 
   }
   if (root === 'aula' && resources.includes('aula-content')) {
     const detail = String(key[1] ?? '')
-    if ((key.length === 2 && detail !== 'catalogo') || ['recurso', 'entregas'].includes(detail)) return true
+    if ((key.length === 2 && detail !== 'catalogo') || ['recurso', 'entregas', 'historial'].includes(detail)) return true
   }
   // A root refreshes its whole module; root:section targets only that query family.
   return resources.some(resource => dependencies[resource].includes(root) || dependencies[resource].includes(`${root}:${key[1]}`))

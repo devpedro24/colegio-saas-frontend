@@ -1,3 +1,4 @@
+import {teacherEquivalenceFixture, runTeacherEquivalenceSmoke} from './teacher-equivalence-smoke.mjs'
 import {sedesFixture, runSedesSmoke, runSedesPlatformSmoke, contactOptions} from './sedes-smoke.mjs'
 import {calendarNotificationsFixture, runCalendarNotificationsSmoke} from './calendar-notifications-smoke.mjs'
 import {commercialFixture, runCommercialSmoke} from './commercial-smoke.mjs'
@@ -25,10 +26,19 @@ import {createServer} from 'vite'
 import {enrollmentFixture, runEnrollmentSmoke} from './enrollment-smoke.mjs'
 import {runEnrollmentAdminSmoke} from './enrollment-admin-smoke.mjs'
 import {runEnrollmentWorkflowSmoke} from './enrollment-workflow-smoke.mjs'
+import {userInputFixture, runUserInputSmoke, runStudentReturnSmoke} from './user-input-smoke.mjs'
+import {accountInputFixture, runAccountInputSmoke} from './account-input-smoke.mjs'
+import {institutionInputFixture, runInstitutionInputSmoke} from './institution-input-smoke.mjs'
 import {eventsFixture, runEventsSmoke} from './events-smoke.mjs'
 import {runAcademicNavigationSmoke} from './academic-navigation-smoke.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
+const usersMode = process.argv.includes('--user-input')
+const accountInputMode = process.argv.includes('--account-input')
+const institutionInputMode = process.argv.includes('--institution-input')
+const institutionInputApi = institutionInputMode ? institutionInputFixture() : null
+const studentReturnMode = process.argv.includes('--student-return')
+const usersApi = usersMode || studentReturnMode ? userInputFixture() : null
 const sedesMode = process.argv.includes('--sedes')
 const toastMode = process.argv.includes('--toast')
 const yearNotificationsMode = process.argv.includes('--year-notifications')
@@ -52,10 +62,14 @@ const platformMode = process.argv.includes('--platform') || commercialMode
 const sedesApi = sedesMode || (platformMode && !commercialMode) ? sedesFixture() : null
 const performanceMode = process.argv.includes('--performance')
 const cacheMode = process.argv.includes('--cache')
+const teacherEquivalenceMode = process.argv.includes('--teacher-equivalence')
 const gradingMode = process.argv.includes('--grading')
 const gradebookNotificationsMode = process.argv.includes('--gradebook-notifications')
 const workflowMode = process.argv.includes('--academic-workflow')
 const aulaMode = process.argv.includes('--aula')
+const aulaHistoryMode = process.argv.includes('--aula-history')
+const renewalMode = process.argv.includes('--renewal')
+const studentResultsMode = process.argv.includes('--student-results')
 const aulaNotificationsMode = process.argv.includes('--aula-notifications')
 const attendanceNotificationsMode = process.argv.includes('--attendance-notifications')
 const calendarNotificationsMode = process.argv.includes('--calendar-notifications')
@@ -64,7 +78,9 @@ const teacherAccessMode = process.argv.includes('--teacher-access') || academicC
 const indicatorScopeMode = process.argv.includes('--indicator-scope')
 const indicatorSheetMode = process.argv.includes('--indicator-sheet')
 const rbacMode = process.argv.includes('--rbac')
-const intakeMode = process.argv.includes('--ingreso') || process.argv.includes('--ingreso-summary') || process.argv.includes('--ingreso-admin') || process.argv.includes('--ingreso-workflow')
+const earlyPromotionMode = process.argv.includes('--promocion-anticipada')
+const finalCertificateMode = process.argv.includes('--certificado-final')
+const intakeMode = finalCertificateMode || earlyPromotionMode || process.argv.includes('--ingreso') || process.argv.includes('--ingreso-summary') || process.argv.includes('--ingreso-admin') || process.argv.includes('--ingreso-workflow')
 const apiReads = []
 const apiWrites = []
 const indicatorSheetWrites = []
@@ -101,8 +117,16 @@ const today = new Date().toLocaleDateString('en-CA')
 const user = {id: 'u'.repeat(24), tenant_channel: 't'.repeat(24), name: 'Rector de prueba', email: 'rector@example.test', is_platform: false, roles: ['rector'], permissions: ['academico.anos.gestionar', 'academico.anos.transicionar', 'academico.periodos.transicionar', 'academico.configurar', 'academico.estructura.gestionar', 'academico.plan_estudios.gestionar'], mfa_enabled: false}
 const supportMode = process.argv.includes('--support')
 const supportApi = supportMode ? supportFixture(user) : null
+if (studentReturnMode) {
+  user.roles = ['coord_academico']
+  user.permissions = ['estudiantes.reincorporacion.autorizar']
+  usersApi.state.rows.push({url_token: 'z'.repeat(24), name: 'Ana Pruebas', email: 'ana@example.test', roles: ['estudiante'],
+    role: 'estudiante', status: 'egresado', sede_url_token: 's'.repeat(24), sede_nombre: 'Norte'})
+}
+if (usersMode) user.permissions.push('usuarios.gestionar')
+const accountInputApi = accountInputMode ? accountInputFixture(user) : null
 if (sedesMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico', 'multi_sede']}}
-if (workflowMode || paginationMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
+if (workflowMode || paginationMode || teacherEquivalenceMode) user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
 if (platformMode) { user.is_platform = true; user.tenant_channel = null; user.roles = ['superadmin']; user.permissions = [] }
 if (rbacMode) user.permissions.push('usuarios.ajustar_permisos')
 if (indicatorScopeMode) user.permissions.push('indicadores.configurar', 'indicadores.base.gestionar')
@@ -112,7 +136,7 @@ if (learningNotificationsMode) {
   user.institution = {name:'Colegio de prueba',plan:{name:'Premium',features:['nucleo','academico','preinformes']}}
 }
 if (gradebookNotificationsMode) {
-  user.permissions.push('notas.registrar_materia_asignada','notas.actividades.crear','notas.actividades.editar','notas.actividades.eliminar','notas.planilla.configurar','notas.resultados_area.gestionar','notas.resultados_anuales.gestionar')
+  user.permissions.push('notas.registrar_materia_asignada','notas.actividades.crear','notas.actividades.editar','notas.actividades.eliminar','notas.planilla.configurar','notas.resultados_area.gestionar','notas.resultados_anuales.gestionar','boletines.grupo.ver')
   user.institution = {name:'Colegio de prueba',plan:{name:'Premium',features:['nucleo','academico','preinformes']}}
 }
 const rbacFixture = rbacMode ? {data: [
@@ -165,10 +189,12 @@ const rbacCatalogFixture = rbacMode && platformMode ? {
     {key: 'academico', category: 'academico', label: 'plan.f.academico', description: 'plan.f.academico.desc'},
   ], categories: [{key: 'general', label: 'plan.cat.general'}, {key: 'academico', label: 'plan.cat.academico'}],
 } : null
-const intakeFixture = intakeMode ? enrollmentFixture(user, {modern: process.argv.includes('--ingreso-workflow')}) : null
+const intakeFixture = intakeMode || renewalMode || teacherEquivalenceMode ? enrollmentFixture(user, {modern: process.argv.includes('--ingreso-workflow'), finalCertificate: finalCertificateMode, earlyPromotion: earlyPromotionMode}) : null
 if (process.argv.includes('--institutional')) user.permissions.push('config.correo')
 if (realtimeMode) user.tenant_channel = reverbProbe({action: 'channel'}).token
 const urlTokens = {year: 'a'.repeat(24), nextYear: 'b'.repeat(24), group: 'c'.repeat(24), groupB: 'd'.repeat(24), groupC: 'e'.repeat(24), groupPre: '7'.repeat(24), teacher: 'f'.repeat(24), space: 'g'.repeat(24), assignment: 'h'.repeat(24), period: 'j'.repeat(24), enrollment: 'k'.repeat(24), sede: 'm'.repeat(24), event: 'i'.repeat(24), materia: 'v'.repeat(24)}
+if (teacherEquivalenceMode) urlTokens.enrollment = 'M'.repeat(24)
+const equivalenceFixture = teacherEquivalenceMode ? teacherEquivalenceFixture(intakeFixture.externalGrades, urlTokens, user) : null
 const sieeTokens = {grade: 'o'.repeat(24), level: 'p'.repeat(24), area: 'q'.repeat(24), scale: 'r'.repeat(24), method: 's'.repeat(24)}
 const sieePath = `/api/siee/${urlTokens.year}`
 const sieeCurriculumPath = `${sieePath}/curriculo`
@@ -183,6 +209,7 @@ const groupC = {...group, id: 3, url_token: urlTokens.groupC, nombre: 'C', jorna
 const extraGroups = Array.from({length: 49}, (_, index) => ({...group, id: index + 4, url_token: `${'n'.repeat(21)}${String(index + 4).padStart(3, '0')}`, nombre: `Grupo ${index + 4}`}))
 const groupPre = {...group, id: 53, url_token: urlTokens.groupPre, grado: {id: 3, nombre: 'Prejardín', nivel_id: 2}}
 const enrollment = {id: 1, url_token: urlTokens.enrollment, estudiante_id: 2, ano_lectivo_id: 1, grupo_id: 1, estado: 'activa', estudiante: {id: 2, name: 'Estudiante de prueba'}, grupo: group}
+if (teacherEquivalenceMode) enrollment.estudiante.name = 'Ana Pruebas'
 const assignment = {id: 1, url_token: urlTokens.assignment, ano_lectivo_id: 1, grupo_id: 1, materia_id: 1, docente_id: 3, grupo: group, materia: {id: 1, nombre: 'Matemáticas'}}
 const period = {id: 1, url_token: urlTokens.period, ano_lectivo_id: 1, nombre: 'Trimestre 1', orden: 1, fecha_inicio: '2026-09-01', fecha_fin: '2026-09-30', peso: 50, estado: 'abierto', es_actual: true, reapertura_manual: false, created_at: null}
 const nextPeriod = {...period, id: 2, url_token: 'l'.repeat(24), nombre: 'Trimestre 2', orden: 2, fecha_inicio: '2026-10-01', fecha_fin: '2026-12-31', estado: 'planificado', es_actual: false}
@@ -240,7 +267,7 @@ const opaqueEvaluation = (pathname, response) => {
   if (pathname.startsWith('/api/evaluacion/planillas/')) {
     const data = response.data
     return {...response, data: {...data,
-      periodo: opaqueRecord(period, 'periodo'), permisos: {crear: true, editar: true, eliminar: true, configurar: true},
+      periodo: opaqueRecord(period, 'periodo'), permisos: {crear: true, editar: true, eliminar: true, configurar: true, proponer_equivalencias: teacherEquivalenceMode},
       usa_preinformes: gradingMode, modo_preinformes: gradingMode ? 'SIMPLE_AVERAGE' : null, estructura_anterior: false,
       pagination: data.pagination ?? {matriculas: {current_page: 1, per_page: 20, last_page: 1, total: data.matriculas.length}},
       secciones: data.componentes.map(item => ({componente_token: publicToken('componente', item.id), preinforme_token: gradingMode ? `p${String(item.id).padStart(23, '0')}` : null,
@@ -284,8 +311,16 @@ const hasPrivateIdKey = value => Array.isArray(value) ? value.some(hasPrivateIdK
     : false
 const fixtures = {
   '/api/contact-options': contactOptions,
+  '/api/asistencias/tendencia': {data: {ambito: 'colegio', hoy: '2026-11-25',
+    semanas: [23, 16].map(start => Array.from({length: 7}, (_, i) => ({
+      fecha: new Date(Date.UTC(2026, 10, start + i)).toISOString().slice(0, 10), presentes: 0, registradas: 0,
+    }))) }},
+  '/api/ingreso/resumen': {data: {total: 0, confirmadas: 0, pendientes_grupo: 0, por_revisar: 0, otros: {}}},
   '/api/notification-updates': {data: [], meta: {current_page: 1, last_page: 1, total: 0}},
   '/api/me': {user, csrf_token: 'smoke-csrf'},
+  '/api/eventos/proximos': {data: []},
+  '/api/director-grupo/mis-grupos': {data: []},
+  '/api/notification-records': {data: [], meta: {current_page: 1, last_page: 1, total: 0}},
   '/api/platform/impersonar/estado': {data: {colegio: null}},
   '/api/platform/auditoria/colegios': {data: [{slug: 'colegio-prueba', name: 'Colegio de prueba'}]},
   '/api/platform/auditoria': {data: [], current_page: 1, last_page: 1, total: 0},
@@ -338,6 +373,7 @@ fixtures['/api/evaluacion/catalogo'].data.materias = [{id: 1, nombre: 'Matemáti
 if (process.argv.includes('--mobile-navigation') && !platformMode) {
   fixtures['/api/estructura/sedes'] = {data: [{...sede, nombre:'Sede principal', tenant_id:null, tenant_domain:null, es_principal:true}]}
 }
+if (teacherEquivalenceMode) fixtures['/api/indicadores/tabla'] = {data: {grupo_token: urlTokens.group, periodo_token: urlTokens.period, materias: []}}
 if (teacherAccessMode) {
   user.name = 'Docente de prueba'
   user.roles = ['docente']
@@ -379,7 +415,26 @@ if (teacherAccessMode) {
     periodos: [{periodo_token: urlTokens.period, nombre: 'Trimestre 1', observacion: null,
       puede_editar: true, motivo_bloqueo: null}], final: null,
   }}
-  fixtures[`/api/boletines/emisiones/${urlTokens.enrollment}`] = {data: [], pagina: 1, ultima_pagina: 1, total: 0}
+  fixtures['/api/boletines/plantillas'] = {data: {plantillas: [{token: 'T'.repeat(24), nombre: 'Institucional',
+    ambito: 'periodo', revision_publicada: 1, configuracion: {}}], pagina: 1, ultima_pagina: 1}}
+  const originalBulletin = {token: 'A'.repeat(24), contexto: 'periodo', periodo_token: urlTokens.period, revision: 1,
+    plantilla: 'Institucional', archivo: 'original.pdf', estado: 'publicado', pdf_disponible: true, rectificacion: null}
+  const secondBulletin = {...originalBulletin, token: 'B'.repeat(24), revision: 2, archivo: 'rectificado.pdf', estado: 'publicado',
+    rectificacion: {revision_anterior: 1, boletin_anterior_token: originalBulletin.token,
+      cambios: [{materia: 'Matemáticas', periodo: 'Trimestre 1', anterior: '1.0', vigente: '4.0',
+        fuente_anterior: 'colegio', fuente_vigente: 'certificado'}]}}
+  const originalFinal = {...originalBulletin, contexto: 'final', periodo_token: null, token: 'F'.repeat(24),
+    archivo: 'final-original.pdf', estado: 'sustituido'}
+  const correctedFinal = {...originalFinal, token: 'G'.repeat(24), revision: 2, archivo: 'final-rectificado.pdf', estado: 'publicado',
+    rectificacion: {revision_anterior: 1, boletin_anterior_token: originalFinal.token, cambios: [
+      {...secondBulletin.rectificacion.cambios[0], anual_anterior: '3.4', anual_vigente: '4.2'}]}}
+  const closedOriginal = {...originalBulletin, periodo_token: closedIndicatorPeriod, token: 'H'.repeat(24),
+    archivo: 'ana-matematicas-original.pdf', estado: 'sustituido'}
+  const closedCorrection = {...closedOriginal, token: 'I'.repeat(24), revision: 2, archivo: 'ana-matematicas-rectificado.pdf',
+    estado: 'publicado', rectificacion: {revision_anterior: 1, boletin_anterior_token: closedOriginal.token,
+      cambios: [{materia: 'Matemáticas', periodo: 'Primero', anterior: '4.0', vigente: '3.5'}]}}
+  fixtures[`/api/boletines/emisiones/${urlTokens.enrollment}`] = {data: [correctedFinal, originalFinal,
+    secondBulletin, {...originalBulletin, estado: 'sustituido'}, closedCorrection, closedOriginal], pagina: 1, ultima_pagina: 1, total: 6}
   fixtures[`/api/boletines/emisiones/${urlTokens.enrollment}/emitir`] = {data: {token: 'B'.repeat(24), estado: 'aprobado', pdf_disponible: true}}
   fixtures['/api/asistencias'] = {data: {anos: [{token: urlTokens.year, nombre: '2026', estado: 'en_curso'}],
     ano_lectivo_token: urlTokens.year, asignaciones: [{token: urlTokens.assignment, nombre: 'Matemáticas · Primero / A',
@@ -480,8 +535,11 @@ if (aulaMode || eventsMode || aulaNotificationsMode) {
       {tipo: 'enlace', texto: 'Biblioteca', url: 'https://example.org/biblioteca'}]}, estado: 'publicado',
     visible_estudiantes: true, calificable: false, llevar_planilla: false, actividad_token: null, peso: null,
     disponible_desde: null, disponible_hasta: null, fecha_limite: null, zona_publicacion: 'America/Bogota',
-    version: 1, adjuntos: attachments, estudiante: false, puede_gestionar: true, puede_adjuntar: true, puede_calificar: false,
+    version: 1, adjuntos: attachments, estudiante: false, puede_gestionar: true, puede_adjuntar: true, puede_calificar: false, correos_en_revision: 1, puede_revisar_correos: true,
     puede_evaluar: false, puede_interactuar: false}}
+  fixtures[`/api/aula/recursos/` + resourceToken + '/revision-correos'] = {
+    pendientes: [{selector: 'r'.repeat(24), destinatario: 'Ana', tipo: 'aula.resource.published',
+      fecha: new Date().toISOString(), intento: 1, puede_reenviar: false}], historial: [], paginas: 1, paginas_historial: 1}
   fixtures[`/api/aula/recursos/${quizToken}`] = {data: {token: quizToken, aula_token: aulaToken,
     seccion_token: 's'.repeat(24), tipo: 'cuestionario', titulo: 'Evaluación de lectura',
     contenido: {bloques: []}, estado: 'publicado', visible_estudiantes: true, calificable: true,
@@ -554,15 +612,85 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const gradebookNotificationsApi = gradebookNotificationsMode ? gradebookNotificationsFixture({
   catalog:opaqueEvaluation('/api/evaluacion/catalogo',fixtures['/api/evaluacion/catalogo']).data,
   planilla:opaqueEvaluation(opaquePlanillaPath,fixtures['/api/evaluacion/planillas/1/1']).data,
+  bulletin:opaqueEvaluation(opaqueBoletinPath,fixtures['/api/evaluacion/boletines/1']).data,
 }) : null
 const aulaNotificationsApi = aulaNotificationsMode ? aulaNotificationsFixture({fixtures,user}) : null
+let renewalSummary
+if (renewalMode) {
+  user.name = 'Ana Pruebas'
+  user.roles = ['estudiante']
+  user.permissions = ['aula.ver_propias']
+  user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico', 'aula']}}
+  intakeFixture.app.estado = 'aprobada'
+  renewalSummary = {token: intakeFixture.app.url_token, ano_token: urlTokens.year, ano: '2027',
+    convocatoria: 'Renovación 2027', estado: 'aprobada', grupo: null, clases_habilitadas: false}
+  fixtures['/api/aula/catalogo'] = {data: {anos: [{token: urlTokens.year, nombre: '2027'}], ano_token: urlTokens.year,
+    grupos: [], requiere_grupo: false, grupo_seleccionado: urlTokens.group, aulas: [{aula_token: 'b'.repeat(24),
+      grupo_token: urlTokens.group, grupo: 'Primero / 01B', materia_token: urlTokens.materia, materia: 'Matemáticas'}]}}
+}
+if (studentResultsMode) {
+  user.name = 'Ana Traslado'
+  user.roles = ['estudiante']
+  user.permissions = ['notas.ver_propias']
+  user.institution = {name: 'Colegio de prueba', plan: {name: 'Estándar', features: ['nucleo', 'academico']}}
+  fixtures['/api/ingreso/mis-resultados'] = {data: ['Matemáticas', 'Química'].flatMap((materia, subject) =>
+    ['Primero', 'Segundo'].map((periodo, term) => ({token: String(1 + subject * 2 + term).repeat(24), materia, periodo, ano: '2027',
+      estado: subject ? 'pendiente' : 'calculado', origen: subject ? 'sin_equivalencia' : 'externa',
+      nota: subject ? null : ['4.0', '4.5'][term]})))}
+  const token = 'L'.repeat(24)
+  fixtures['/api/ingreso/mis-resultados'].data.push({token, materia: 'Lenguaje', periodo: 'Primero', ano: '2027',
+    estado: 'calculado', origen: 'traslado', materia_origen: 'Lengua Castellana', nota: '4.0'})
+  fixtures['/api/notification-updates'] = {data: [{token: 'N'.repeat(24), event: 'academic.equivalence.recognized',
+    resource_title: 'Lengua Castellana', subject: 'Lenguaje', period: 'Primero', year: '2027', group: '', grade: null,
+    url: '/account/overview?resultado=' + token, created_at: '2027-06-12T12:00:00Z'}], meta: {current_page: 1, last_page: 1, total: 1}}
+}
+if (aulaHistoryMode) {
+  user.roles = ['estudiante']
+  user.permissions = ['aula.ver_propias', 'aula.entregas.enviar']
+  user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico', 'aula']}}
+  fixtures['/api/aula/catalogo'] = {data: {anos: [{token: urlTokens.year, nombre: '2028'}], ano_token: urlTokens.year,
+    grupos: [], requiere_grupo: false, grupo_seleccionado: urlTokens.group, puede_configurar: false, tiene_entregas_anteriores: true,
+    aulas: [{aula_token: 'b'.repeat(24), grupo_token: urlTokens.group, grupo: 'Primero / 01B', materia_token: urlTokens.materia,
+      materia: 'Biología', docente: 'Docente de prueba'}]}}
+  fixtures['/api/aula/historial/entregas'] = {data: [{token: 'e'.repeat(24), titulo: 'Taller de Primero A', grupo: '01A',
+    grado: 'Primero', materia: 'Biología', texto: 'Mi trabajo en A', retroalimentacion: 'Explicaste bien tu respuesta.',
+    entregada_at: '2028-02-01T13:00:00Z', adjuntos: [{token: 'f'.repeat(24), nombre: 'mi-trabajo.pdf'}]}], hay_mas: false}
+}
 const calendarNotificationsApi = calendarNotificationsMode ? calendarNotificationsFixture({user,base:event,catalog:fixtures['/api/eventos/catalogo'].data}) : null
 const attendanceNotificationsApi = attendanceNotificationsMode ? attendanceNotificationsFixture({user}) : null
 try {
   server = await createServer({root, logLevel: 'error', server: {host: '127.0.0.1', port: 5197, strictPort: true}, plugins: [{name: 'smoke-api', configureServer(vite) {
+    if (usersApi) vite.middlewares.use(usersApi.middleware)
+    if (accountInputApi) vite.middlewares.use(accountInputApi.middleware)
+    if (institutionInputApi) vite.middlewares.use(institutionInputApi.middleware)
     if (sedesApi) vite.middlewares.use(sedesApi.middleware)
     if (supportApi) vite.middlewares.use(supportApi.middleware)
     if (commercialApi) vite.middlewares.use(commercialApi.middleware)
+    if (renewalMode) vite.middlewares.use(async (req, res, next) => {
+      const pathname = new URL(req.url, 'http://localhost').pathname
+      const portal = `/api/mi-renovacion/${renewalSummary.token}`
+      if (pathname === `/api/anos-lectivos/${urlTokens.year}/acceso-estudiantil` && req.method === 'PUT') {
+        const chunks = []
+        for await (const part of req) chunks.push(part)
+        const payload = JSON.parse(Buffer.concat(chunks).toString())
+        assert.equal(payload.motivo, 'Inicio del año lectivo')
+        assert.equal(payload.habilitado, true)
+        year.acceso_estudiantil = renewalSummary.clases_habilitadas = true
+        res.setHeader('Content-Type', 'application/json')
+        return res.end(JSON.stringify({habilitado: true}))
+      }
+      if (pathname !== '/api/ingreso/mi-estado' && !pathname.startsWith(portal + '/')) return next()
+      res.setHeader('Content-Type', 'application/json')
+      if (pathname === '/api/ingreso/mi-estado') return res.end(JSON.stringify({tramites: [renewalSummary], grupo_pendiente: !renewalSummary.grupo}))
+      if (pathname === portal + '/anexos' && req.method === 'POST') {
+        const chunks = []
+        for await (const part of req) chunks.push(part)
+        assert.match(Buffer.concat(chunks).toString(), /soporte-ana.pdf/)
+        intakeFixture.app.documentos.push({url_token: 'J'.repeat(24), requisito: 'anexo', anexo_renovacion: true, nombre: 'soporte-ana.pdf', version: 1, estado: 'pendiente'})
+      }
+      return res.end(JSON.stringify({data: intakeFixture.app}))
+    })
+    if (equivalenceFixture) vite.middlewares.use(equivalenceFixture)
     if (intakeFixture) vite.middlewares.use(intakeFixture.middleware)
     if (calendarNotificationsApi) vite.middlewares.use(calendarNotificationsApi.middleware)
     if (eventFixture) vite.middlewares.use(eventFixture.middleware)
@@ -634,6 +762,42 @@ try {
       const annualStructure = ['/api/estructura/jornadas', '/api/estructura/bloques-horarios', '/api/plan-estudios/areas', '/api/plan-estudios/materias']
       let fixture = annualStructure.includes(url.pathname) && (url.searchParams.get('ano_lectivo_id') === '2' || url.searchParams.get('ano_lectivo_token') === urlTokens.nextYear)
         ? {data: []} : fixtures[url.pathname]
+      if (url.pathname === '/api/dashboard/resumen') {
+        const get = path => fixtures['/api/' + path]?.data
+        const can = key => user.is_platform || user.permissions.includes(key)
+        const student = user.roles.includes('estudiante')
+        const teacher = user.roles.some(role => ['docente', 'director_grupo'].includes(role))
+        const leader = user.is_platform || user.roles.includes('rector')
+        const data = {eventos: get('eventos/proximos') ?? []}
+        if (leader) data.cifras = {estudiantes: 7, docentes: 3, grupos: 2,
+          niveles: [{nombre: 'Nivel inicial', cantidad: 5}, {nombre: 'Básica primaria', cantidad: 2}]}
+        if (!student) {
+          data.pendientes = get('dashboard/pendientes') ?? []
+          if (can('portal.acceder')) data.avisos = get('eventos/avisos-institucionales') ?? []
+          if (can('ingreso.ver')) data.matriculas = get('ingreso/resumen')
+          if (!leader) data.actividad = (get('notification-records') ?? []).slice(0, 3)
+        }
+        if (can('asistencia.consultar_grupo') || can('asistencia.registrar_clases') || can('asistencia.consultar_propia')) {
+          data.asistencia = get('asistencias/tendencia')
+        }
+        if ((teacher || student) && ['aula.ver_asignadas', 'aula.ver_propias', 'aula.ver_todas'].some(can)) {
+          data.clases = {aulas: get('aula/catalogo')?.aulas ?? [], elegir_grupo: false}
+        }
+        if (teacher) data.grupos_dirigidos = get('director-grupo/mis-grupos') ?? []
+        if (!student && !leader && can('academico.anos.gestionar')) {
+          const year = get('anos-lectivos').find(row => row.estado === 'en_curso')
+          data.ano = year ? {nombre: year.nombre, inicio: year.fecha_inicio, fin: year.fecha_fin} : null
+        }
+        fixture = {data}
+      }
+      if (url.pathname === '/api/platform/dashboard/resumen') {
+        fixture = {data: {total: 42, activos: 37, configurando: 4, planes_activos: 2,
+          planes: [{key: 'premium', nombre: 'Premium', cantidad: 16}],
+          recientes: [{slug: 'colegio-prueba', nombre: 'Colegio de prueba'}]}}
+      }
+      if (url.pathname === '/api/asistencias/tendencia' && url.searchParams.has('fecha')) {
+        fixture = fixtures[url.pathname + url.search]
+      }
       if (teacherAccessMode && req.method === 'GET' && url.pathname === '/api/boletines/observaciones/grupo') {
         assert.equal(url.searchParams.get('grupo_token'), urlTokens.group)
         assert.equal(url.searchParams.get('periodo_token'), urlTokens.period)
@@ -811,6 +975,14 @@ try {
         if (teacherAccessMode && url.pathname === `/api/boletines/emisiones/${urlTokens.enrollment}/emitir`) {
           assert.equal(parsed.periodo_token, urlTokens.period)
           assert.equal(parsed.contexto, 'periodo')
+          const archive = fixtures[`/api/boletines/emisiones/${urlTokens.enrollment}`]
+          const previous = archive.data.find(row => row.periodo_token === parsed.periodo_token && row.revision === 2)
+          const corrected = {...previous, token: 'C'.repeat(24), revision: 3, archivo: 'quimica-rectificada.pdf', estado: 'aprobado',
+            rectificacion: {revision_anterior: 2, boletin_anterior_token: previous.token,
+              cambios: [{materia: 'Química', periodo: 'Trimestre 1', anterior: '4.2', vigente: '4.0'}]}}
+          archive.data = [corrected, ...archive.data.filter(row => row.revision < 3)]
+          archive.total = archive.data.length
+          fixture = {data: corrected}
         }
         if (teacherAccessMode && url.pathname === '/api/evaluacion/recuperaciones' && req.method === 'POST') {
           assert.equal(parsed.periodo_token, urlTokens.period)
@@ -819,6 +991,7 @@ try {
             asignacion_token: urlTokens.assignment, periodo_token: urlTokens.period, materia: 'Matemáticas',
             periodo: 'Trimestre 1', tipo: 'nivelacion', estado: 'pendiente', politica: 'REPLACE', version: 1,
             valor_original_exacto: '2', nota_recuperacion: null, valor_efectivo_exacto: null,
+            resultado_original: {display_value: '2', valoracion: null}, escala_visual: {tipo: 'numerica', opciones: []},
             can_record: true, can_cancel: true, motivo_bloqueo: null}
           fixtures['/api/evaluacion/recuperaciones'].data = [row]
           fixtures['/api/evaluacion/recuperaciones'].candidatos = []
@@ -855,6 +1028,12 @@ try {
           indicatorSheetDeletes.push(url.pathname)
           Object.assign(row, {texto_html: '', version: row.version + 1})
           fixture = {data: row}
+        }
+        if (aulaMode && url.pathname.endsWith('/revision-correos/' + 'r'.repeat(24)) && req.method === 'POST') {
+          assert.deepEqual(parsed, {decision: 'confirmar', intento: 1, motivo: 'Ana recibió la guía.'})
+          const review = fixtures[url.pathname.slice(0, url.pathname.lastIndexOf('/'))]
+          review.historial.push({...review.pendientes.pop(), ...parsed, responsable: 'Rectoría'})
+          fixture = {decision: 'confirmar'}
         }
          if (aulaMode && url.pathname === `/api/aula/recursos/${'z'.repeat(24)}/abrir`) {
           fixtures[`/api/aula/recursos/${'z'.repeat(24)}`].data.progreso = 'completado'
@@ -1035,7 +1214,10 @@ try {
     assert.ok(Math.abs(geometry.before.left - geometry.after.left) <= 2, `Permission column moved horizontally: ${JSON.stringify(geometry)}`)
     assert.ok(geometry.before.roleLeft - geometry.after.roleLeft >= 100, `Role columns should scroll horizontally: ${JSON.stringify(geometry)}`)
   }
-  if (sedesMode) {
+  if (process.argv.includes('--role-dashboards')) {
+    const {runRoleDashboardSmoke} = await import('./role-dashboard-smoke.mjs')
+    await runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads})
+  } else if (sedesMode) {
     await runSedesSmoke({fixture:sedesApi,user,navigate,evaluate,until,command,screenshot,errors})
   } else if (toastMode) {
     await navigate('/scripts/fixtures/toast-preview.html','Avisos')
@@ -1050,6 +1232,263 @@ try {
     await runCalendarNotificationsSmoke({fixture:calendarNotificationsApi,navigate,evaluate,until,command,screenshot,errors})
   } else if (attendanceNotificationsMode) {
     await runAttendanceNotificationsSmoke({fixture:attendanceNotificationsApi,navigate,evaluate,until,command,screenshot,errors})
+  } else if (renewalMode) {
+    await command('Emulation.setDeviceMetricsOverride', {width: 390, height: 844, deviceScaleFactor: 1, mobile: true})
+    await navigate('/account/overview', 'Ver mi trámite')
+    assert.equal(await evaluate(`!!document.querySelector('#my-enrollment') && !document.body.innerText.includes('Ver mis clases')`), true)
+    await evaluate(`document.querySelector('a[href^="/mi-renovacion/"]').click()`)
+    await until(`!!document.querySelector('#renewal-annex')`)
+    await evaluate(`(() => {const field = document.querySelector('#renewal-annex'); const files = new DataTransfer();
+      files.items.add(new File(['%PDF-1.4'], 'soporte-ana.pdf', {type:'application/pdf'})); field.files = files.files;
+      field.dispatchEvent(new Event('change', {bubbles: true}));})()`)
+    await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Adjuntar documento').click()`)
+    await until(`document.body.innerText.includes('soporte-ana.pdf')`)
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    Object.assign(renewalSummary, {estado: 'matriculada', grupo: 'Primero / 01B'})
+    await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('Volver a mi cuenta')).click()`)
+    await until(`document.body.innerText.includes('Clases pendientes de habilitación')`)
+    assert.equal(await evaluate(`document.body.innerText.includes('Ver mis clases')`), false)
+    await command('Emulation.setDeviceMetricsOverride', {width: 1280, height: 820, deviceScaleFactor: 1, mobile: false})
+    user.roles = ['rector']
+    user.permissions = ['academico.anos.gestionar', 'academico.configurar']
+    await navigate('/academico/anos-lectivos', 'Habilitar clases')
+    await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent === 'Habilitar clases').click()`)
+    await until(`!!document.querySelector('#class-access-reason')`)
+    assert.ok(await evaluate(`document.querySelector('[role="dialog"] .btn-primary').disabled`))
+    await evaluate(`(() => {const input = document.querySelector('#class-access-reason');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Inicio del año lectivo');
+      input.dispatchEvent(new Event('input', {bubbles: true}));})()`)
+    await evaluate(`document.querySelector('[role="dialog"] .btn-primary').click()`)
+    await until(`document.body.innerText.includes('Suspender acceso a clases')`)
+    user.roles = ['estudiante']
+    user.permissions = ['aula.ver_propias']
+    await navigate('/account/overview', 'Ver mis clases')
+    await evaluate(`[...document.links].find(link => link.textContent === 'Ver mis clases').click()`)
+    await until(`location.pathname === '/evaluacion/aula' && document.body.innerText.includes('Matemáticas')`)
+    assert.deepEqual(errors, [])
+    console.log('PASS: Ana follows her renewal, uploads an annex, and opens classes for the confirmed year.')
+  } else if (process.argv.includes('--recovery-correction')) {
+    user.permissions.push('boletines.grupo.ver')
+    user.institution = {name: 'Colegio de prueba', plan: {name: 'Premium', features: ['nucleo', 'academico']}}
+    fixtures['/api/evaluacion/catalogo'].data.matriculas = [{...enrollment, estudiante: {...enrollment.estudiante, name: 'Ana Pruebas'},
+      tiene_resultados_reprobados: false, tiene_historial_recuperaciones: true}]
+    const shown = (value, passed) => ({display_value: value, valoracion: null, aprobado: passed})
+    const history = fixtures['/api/evaluacion/recuperaciones']
+    history.candidatos = []
+    history.contexto.estudiante = 'Ana Pruebas'
+    history.data = [{url_token: 'R'.repeat(24), matricula_token: urlTokens.enrollment, asignacion_token: urlTokens.assignment,
+      periodo_token: urlTokens.period, periodo: 'Primero', periodo_orden: 1, periodo_estado: 'cerrado', materia: 'Matemáticas',
+      estado: 'sustituida', tipo: 'nivelacion', politica: 'REPLACE', version: 3, escala_visual: {tipo: 'numerica', opciones: []},
+      resultado_original: shown('2.0', false), resultado_recuperacion: shown('4.0', true), resultado_efectivo: shown('4.0', true),
+      rectificacion: {estado_anterior: 'aprobada', definitiva: '3.5', motivo: 'Corrección por acta.', responsable: 'Rectoría', fecha: today},
+      can_record: false, can_cancel: false}]
+    history.meta.total = 1
+    for (const width of [1280, 390]) {
+      await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
+      await navigate('/academico/boletines', 'Ana Pruebas')
+      await evaluate("document.querySelector('table button[aria-label=\"Nivelaciones y habilitaciones\"]').click()")
+      await until("document.body.innerText.includes('Histórica por rectificación')")
+      const card = await evaluate("document.querySelector('article').innerText")
+      assert.match(card, /Matemáticas/)
+      assert.match(card, /2[.,]0/)
+      assert.match(card, /4[.,]0/)
+      assert.match(card, /3[.,]5/)
+      assert.match(card, /Corrección por acta/)
+      assert.equal(await evaluate("document.querySelectorAll('article form').length"), 0)
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS: Ana can be found in the bulletin catalog and her corrected recovery is readable at both widths.')
+  } else if (teacherEquivalenceMode) {
+    await runTeacherEquivalenceSmoke({navigate, evaluate, until, urlTokens, user, errors})
+  } else if (studentResultsMode) {
+    const feed = fixtures['/api/notification-updates']
+    const previousResults = fixtures['/api/ingreso/mis-resultados']
+    const chemistry = fixtures['/api/ingreso/mis-resultados'].data.find(row => row.materia === 'Química' && row.periodo === 'Primero')
+    const pending = {...chemistry}
+    const equivalence = feed.data[0]
+    const assessment = {...equivalence, token: 'V'.repeat(24), event: 'academic.assessment.approved', resource_title: '',
+      subject: 'Química', url: '/account/overview?resultado=' + chemistry.token}
+    const rectification = {...assessment, token: 'R'.repeat(24), event: 'academic.assessment.rectified'}
+    const openNotice = async (width, entry, label, focusSelector = 'li[tabindex="-1"]') => {
+      const bell = 'button[aria-controls="kt_menu_notifications"]'
+      if (width < 500) {
+        await evaluate(`document.querySelector('${bell}').click()`)
+      } else {
+        await command('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 0, y: 0})
+        const point = await evaluate(`(() => {const r=document.querySelector('${bell}').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`)
+        await command('Input.dispatchMouseEvent', {type: 'mouseMoved', ...point})
+      }
+      await until(`document.querySelector('${bell}').getAttribute('aria-expanded') === 'true'`)
+      await evaluate("document.getElementById('notifications-tab-updates').click()")
+      const notice = `[data-notification-update="${entry.token}"][href="${entry.url}"]`
+      await until(`document.querySelector('${notice}')?.innerText.includes('${label}')`)
+      assert.equal(await evaluate(`document.querySelectorAll('${notice}').length`), 1)
+      const noticeText = await evaluate(`document.querySelector('${notice}').innerText`)
+      assert.ok(noticeText.includes(entry.subject))
+      if (entry.period) assert.ok(noticeText.includes(entry.period))
+      if (entry.resource_title) assert.ok(noticeText.includes(entry.resource_title))
+      await evaluate(`document.querySelector('${notice}').click()`)
+      await until(`location.pathname + location.search === '${entry.url}' && document.activeElement.matches('${focusSelector}')`)
+    }
+    for (const width of [1280, 390]) {
+      Object.assign(chemistry, pending)
+      feed.data = [equivalence]
+      feed.meta.total = 1
+      await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
+      await navigate('/account/overview', 'Reconocida por certificado')
+      const rows = await evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].map(li => li.innerText)`)
+      assert.equal(rows.length, 5)
+      assert.match(rows[0], /Matemáticas.*Primero.*Reconocida por certificado.*4/s)
+      assert.match(rows[1], /Matemáticas.*Segundo.*Reconocida por certificado.*4[.,]5/s)
+      assert.match(rows[2], /Química.*Primero.*Pendiente de valoración\s*$/s)
+      assert.match(rows[3], /Química.*Segundo.*Pendiente de valoración\s*$/s)
+      await openNotice(width, equivalence, 'Equivalencia interna aprobada')
+      assert.match(await evaluate('document.activeElement.innerText'), /Lenguaje.*Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      assert.match(await evaluate("document.getElementById('student-results-title').closest('section').innerText"), /Química.*Primero.*Pendiente de valoración/s)
+      await navigate('/account/overview', 'Pendiente de valoración')
+      Object.assign(chemistry, {estado: 'calculado', origen: 'valoracion', nota: '3.8'})
+      feed.data = [assessment, equivalence]
+      feed.meta.total = 2
+      await openNotice(width, assessment, 'Valoración del colegio aprobada')
+      await until("document.activeElement.innerText.includes('3,8')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Química.*Primero.*Valoración del colegio aprobada.*3,8/s)
+      const summary = await evaluate("document.getElementById('student-results-title').closest('section').innerText")
+      assert.match(summary, /Lenguaje.*Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      assert.match(summary, /Química.*Segundo.*Pendiente de valoración/s)
+      await navigate(assessment.url, '3,8')
+      chemistry.nota = '4.1'
+      feed.data = [rectification, assessment, equivalence]
+      feed.meta.total = 3
+      await openNotice(width, rectification, 'Valoración del colegio rectificada')
+      await until("document.activeElement.innerText.includes('4,1')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Química.*Primero.*4,1/s)
+      const language = await evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Lenguaje')).innerText`)
+      assert.match(language, /Primero.*Reconocida desde Lengua Castellana.*4,0/s)
+      const physics = {token: 'F'.repeat(24), ano: '2027', materia: 'Física', periodo: 'Primero', estado: 'pendiente', origen: 'pendiente_equivalencia', nota: null}
+      const biology = {...physics, token: 'B'.repeat(24), materia: 'Biología'}
+      fixtures['/api/ingreso/mis-resultados'] = {data: [biology, physics]}
+      feed.data = []
+      feed.meta.total = 0
+      await navigate('/account/overview', 'Equivalencia pendiente de aprobación')
+      Object.assign(biology, {estado: 'calculado', origen: 'externa', nota: '4.0'})
+      const certificate = {...equivalence, token: 'C'.repeat(24), event: 'academic.certificate.recognized',
+        resource_title: 'Ciencias Naturales', subject: biology.materia, url: '/account/overview?resultado=' + biology.token}
+      feed.data = [certificate]
+      feed.meta.total = 1
+      await openNotice(width, certificate, 'Nota reconocida por certificado')
+      await until("document.activeElement.innerText.includes('4,0')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Reconocida por certificado.*4,0/s)
+      const readPhysicsRow = () => evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Física')).innerText`)
+      const physicsRow = await readPhysicsRow()
+      assert.match(physicsRow, /Física.*Primero.*Equivalencia pendiente de aprobación\s*$/s)
+      await navigate(certificate.url, '4,0')
+      biology.nota = '4.3'
+      const correctedCertificate = {...certificate, token: 'T'.repeat(24), event: 'academic.certificate.rectified'}
+      feed.data = [correctedCertificate, certificate]
+      feed.meta.total = 2
+      await openNotice(width, correctedCertificate, 'Nota del certificado rectificada')
+      await until("document.activeElement.innerText.includes('4,3')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Reconocida por certificado.*4,3/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      Object.assign(biology, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.2'})
+      await navigate(certificate.url, 'Cuenta la nota del colegio')
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del colegio.*3,2/s)
+      const schoolChoice = {...certificate, event: 'academic.grade.source.chosen', token: 'H'.repeat(24), resource_title: ''}
+      const certificateChoice = {...schoolChoice, token: 'S'.repeat(24)}
+      Object.assign(biology, {origen: 'externa', fuente_elegida: 'certificado', nota: '4.3'})
+      feed.data = [certificateChoice, schoolChoice, correctedCertificate, certificate]
+      feed.meta.total = 4
+      await openNotice(width, certificateChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del certificado')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del certificado.*4,3/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      await navigate(certificateChoice.url, 'Cuenta la nota del certificado')
+      const restoredSchoolChoice = {...schoolChoice, token: 'J'.repeat(24)}
+      Object.assign(biology, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.2'})
+      feed.data = [restoredSchoolChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, restoredSchoolChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del colegio')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Biología.*Primero.*Cuenta la nota del colegio.*3,2\s*$/s)
+      assert.equal(await readPhysicsRow(), physicsRow)
+      const schoolBiologyRow = await evaluate('document.activeElement.innerText')
+      await navigate(restoredSchoolChoice.url, 'Equivalencia pendiente de aprobación')
+      Object.assign(physics, {estado: 'calculado', origen: 'externa', nota: '4.0'})
+      const physicsNotice = {...certificate, token: 'P'.repeat(24), subject: physics.materia,
+        url: '/account/overview?resultado=' + physics.token}
+      feed.data = [physicsNotice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsNotice, 'Nota reconocida por certificado')
+      await until("document.activeElement.innerText.includes('4,0')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Reconocida por certificado.*4,0\s*$/s)
+      const readBiologyRow = () => evaluate(`[...document.querySelectorAll('[aria-labelledby="student-results-title"] li')].find(row => row.innerText.startsWith('Biología')).innerText`)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      await navigate(physicsNotice.url, '4,0')
+      physics.nota = '4.2'
+      const physicsRevision = {...physicsNotice, token: 'U'.repeat(24), event: 'academic.certificate.rectified'}
+      feed.data = [physicsRevision, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsRevision, 'Nota del certificado rectificada')
+      await until("document.activeElement.innerText.includes('4,2')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Reconocida por certificado.*4,2\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      Object.assign(physics, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.6'})
+      const physicsSchoolChoice = {...schoolChoice, token: 'K'.repeat(24), subject: physics.materia, url: physicsNotice.url}
+      feed.data = [physicsSchoolChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await navigate(physicsSchoolChoice.url, '3,6')
+      assert.match(await readPhysicsRow(), /Física.*Primero.*Cuenta la nota del colegio.*3,6\s*$/s)
+      Object.assign(physics, {origen: 'externa', fuente_elegida: 'certificado', nota: '4.2'})
+      const physicsCertificateChoice = {...physicsSchoolChoice, token: 'Q'.repeat(24)}
+      feed.data = [physicsCertificateChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, physicsCertificateChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('Cuenta la nota del certificado')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Cuenta la nota del certificado.*4,2\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      await navigate(physicsCertificateChoice.url, 'Cuenta la nota del certificado')
+      Object.assign(physics, {origen: 'colegio', fuente_elegida: 'colegio', nota: '3.6'})
+      const restoredPhysicsChoice = {...physicsSchoolChoice, token: 'W'.repeat(24)}
+      feed.data = [restoredPhysicsChoice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await openNotice(width, restoredPhysicsChoice, 'El colegio eligió la definitiva')
+      await until("document.activeElement.innerText.includes('3,6')")
+      assert.match(await evaluate('document.activeElement.innerText'), /Física.*Primero.*Cuenta la nota del colegio.*3,6\s*$/s)
+      assert.equal(await readBiologyRow(), schoolBiologyRow)
+      const movementToken = 'G'.repeat(24)
+      const movementNotice = {token: movementToken, event: 'enrollment.group.changed', resource_title: 'Primero / A',
+        subject: 'Primero / B', group: '', grade: null, year: null, effective_date: '2027-07-15',
+        created_at: '2027-07-16T13:00:00Z', url: '/account/overview?movimiento=' + movementToken}
+      fixtures['/api/notification-updates/movimientos/' + movementToken] = {data: {
+        origen: 'Primero / A', destino: 'Primero / B', fecha_efectiva: movementNotice.effective_date}}
+      feed.data = [movementNotice, ...feed.data]
+      feed.meta.total = feed.data.length
+      await navigate('/account/overview', 'Mis resultados académicos')
+      const panel = 'section[aria-labelledby="student-movement-title"]'
+      await openNotice(width, movementNotice, 'Cambio de grupo', panel)
+      assert.match(await evaluate('document.activeElement.innerText'), /Grupo anterior.*Primero \/ A.*Grupo de destino.*Primero \/ B.*Fecha efectiva.*15.*julio.*2027/s)
+      await navigate(movementNotice.url, 'Primero / B')
+      assert.equal(await evaluate(`document.querySelector('${panel} time').dateTime`), '2027-07-15')
+      fixtures['/api/ingreso/mis-resultados'] = previousResults
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS: Ana opens her group change on desktop and mobile, sees both groups and the effective date, and can reload the detail.')
+  } else if (aulaHistoryMode) {
+    for (const width of [1280, 390]) {
+      await command('Emulation.setDeviceMetricsOverride', {width, height: 844, deviceScaleFactor: 1, mobile: width < 500})
+      await navigate('/evaluacion/aula', 'Primero / 01B')
+      await evaluate(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('Entregas de grupos anteriores')).click()`)
+      await until(`document.querySelector('summary')?.textContent.includes('Taller de Primero A')`)
+      await evaluate(`document.querySelector('summary').click()`)
+      await until(`document.body.innerText.includes('Explicaste bien tu respuesta.')`)
+      assert.match(await evaluate('document.querySelector("details[open]").innerText'), /Mi trabajo en A/)
+      assert.match(await evaluate('document.querySelector("details[open] a").href'), /\/api\/aula\/adjuntos\//)
+      assert.equal(await evaluate('document.querySelectorAll("details textarea, details input").length'), 0)
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS: student reads prior submission, feedback and attachment from current Aula on desktop and mobile.')
   } else if (aulaNotificationsMode) {
     await runAulaNotificationsSmoke({fixture:aulaNotificationsApi,navigate,evaluate,until,command,screenshot,errors})
   } else if (gradebookNotificationsMode) {
@@ -1241,9 +1680,11 @@ try {
     assert.ok(!apiReads.slice(previewReadsStart).some(route => route.startsWith('/api/boletines/observaciones/') || route.startsWith('/api/boletines/emisiones/')),
       'The read-only preview must not request observation editors or issuance history.')
     await screenshot('boletin-vista-previa-docente')
+    user.permissions.push('boletines.plantillas.ver')
+    user.institution.plan.features.push('boletines_predefinidos')
     const workspaceStart = detailedReads.length
     await navigate('/academico/boletines/gestion', 'Observaciones y emisión de boletines')
-    await until(`!!document.querySelector('textarea') && document.querySelector('#workspace-group').disabled`)
+    await until(`!!document.querySelector('textarea') && !document.querySelector('#workspace-group')`)
     assert.ok(await evaluate(`!!document.querySelector('[data-testid="academic-page-header"] #workspace-year.form-select-solid')`),
       'The workspace year selector must match the gradebook header.')
     assert.equal(await evaluate(`document.querySelector('#workspace-period option:checked').textContent`), 'Trimestre 1 · Abierto')
@@ -1257,10 +1698,30 @@ try {
     await screenshot('observaciones-grupo-desktop')
     const beforeIssuance = detailedReads.length
     await evaluate(`[...document.querySelectorAll('[role=tab]')].find(button=>button.textContent.includes('Boletín')).click()`)
+    await evaluate("document.querySelector('.bulletin-template-trigger').click()")
+    await until("!!document.querySelector('.bulletin-template-option .bulletin-blue-button')")
+    await evaluate("document.querySelector('.bulletin-template-option .bulletin-blue-button').click()")
     await evaluate(`document.querySelector('input[aria-label="Seleccionar todos"]').click()`)
     await evaluate(`[...document.querySelectorAll('button')].find(button=>button.textContent.includes('Generar boletín')).click()`)
     await until(`!!document.querySelector('a[href*="/emisiones/documentos/"]')`)
     await screenshot('emision-grupo-desktop')
+    await evaluate("document.querySelector('.bulletin-history-button').click()")
+    await until("document.querySelector('.modal-body')?.innerText.includes('Boletín rectificado')")
+    const history = await evaluate("document.querySelector('.modal-body').innerText")
+    assert.match(history, /Matemáticas · Primero · 4[,.]0 → 3[,.]5/)
+    const closedLinks = await evaluate(`(() => {
+      const correction = [...document.querySelectorAll('.bulletin-archive-entry')].find(row => row.textContent.includes('ana-matematicas-rectificado.pdf'))
+      return [...correction.querySelectorAll('a')].map(link => new URL(link.href).pathname)
+    })()`)
+    assert.deepEqual(closedLinks, ['H', 'I'].map(key => '/api/boletines/emisiones/documentos/' + key.repeat(24) + '/pdf'))
+    assert.match(history, /Química · Trimestre 1 · 4[,.]2 → 4/)
+    assert.ok(await evaluate(`document.querySelector('.modal-body a[href*="${'B'.repeat(24)}"]')?.textContent.includes('Rectifica la revisión 2')`))
+    assert.match(history, /Matemáticas · Trimestre 1 · 1[,.]0 \(colegio\) → 4[,.]0 \(certificado\)/)
+    assert.match(history, /Definitiva anual de Matemáticas · 3[,.]4 → 4[,.]2/)
+    assert.ok(await evaluate(`document.querySelector('.modal-body a[href*="${'F'.repeat(24)}"]')?.textContent.includes('Rectifica la revisión 1')`))
+    assert.ok(await evaluate(`document.querySelector('.modal-body a[href*="${'A'.repeat(24)}"]')?.textContent.includes('Rectifica la revisión 1')`))
+    await evaluate("document.querySelector('.bulletin-modal-close').click()")
+    await until("!document.querySelector('.modal-body')")
     await sleep(250) // Include the debounced local invalidation.
     assert.equal(detailedReads.slice(beforeIssuance).filter(route => route.startsWith('/api/boletines/observaciones/') || route.startsWith('/api/evaluacion/catalogo')).length, 0,
       'Issuing a PDF must not refetch the roster or observations.')
@@ -1270,8 +1731,8 @@ try {
     await evaluate(`(()=>{window.smokeNavigation=[];for(const key of ['pushState','replaceState']){const original=history[key];history[key]=function(...args){window.smokeNavigation.push([key,args[2]]);return original.apply(this,args)}}})()`)
     await evaluate(`document.querySelector('[data-kt-nav="/academico/boletines"]').click()`)
     await until(`location.pathname === '/academico/boletines'`)
-    await until(`!!document.querySelector('a[href="/academico/boletines/gestion"]')`)
-    await evaluate(`document.querySelector('a[href="/academico/boletines/gestion"]').click()`)
+    await until(`!!document.querySelector('a[href^="/academico/boletines/gestion"]')`)
+    await evaluate(`document.querySelector('a[href^="/academico/boletines/gestion"]').click()`)
     await until(`!!document.querySelector('#workspace-period') && !!document.querySelector('textarea')`)
     assert.equal(detailedReads.slice(beforeNavigation).filter(route => route.startsWith('/api/boletines/observaciones/')).length, 0,
       'Returning within the app must reuse observations from memory.')
@@ -1279,7 +1740,7 @@ try {
       'SPA navigation must keep its authorized WebSocket.')
     const beforeReload = detailedReads.length
     await command('Page.reload')
-    await until(`!!document.querySelector('textarea') && document.querySelector('#workspace-year').value === '${urlTokens.year}'`)
+    await until(`!window.smokeNavigation && !!document.querySelector('textarea') && document.querySelector('#workspace-year').value === '${urlTokens.year}'`)
     assert.equal(detailedReads.slice(beforeReload).filter(route => route.startsWith('/api/evaluacion/catalogo')).length, 1,
       'F5 restores public URL selectors and needs only one catalog read.')
     assert.equal(detailedReads.slice(beforeReload).filter(route => route.startsWith('/api/boletines/observaciones/grupo?')).length, 1)
@@ -1328,6 +1789,8 @@ try {
       await command('Page.navigate', {url: `http://127.0.0.1:5197${denied}`})
       await until(`location.pathname === '/dashboard'`)
     }
+    user.permissions = user.permissions.filter(permission => permission !== 'boletines.plantillas.ver')
+    user.institution.plan.features = user.institution.plan.features.filter(feature => feature !== 'boletines_predefinidos')
     await command('Page.navigate', {url: 'http://127.0.0.1:5197/academico/boletines/plantillas'})
     await until(`location.pathname === '/academico/boletines'`)
     assert.ok(!apiReads.some(read => read === '/api/anos-lectivos' || read === '/api/estructura/sedes'))
@@ -1335,9 +1798,17 @@ try {
     console.log('PASS: teacher navigation, scoped indicators/report, and unique-group gradebook, attendance and calendar.')
   } else if (eventsMode) {
     await runEventsSmoke({navigate, evaluate, until, screenshot, command, fixture: eventFixture, errors})
+  } else if (institutionInputMode) {
+    await runInstitutionInputSmoke({navigate, evaluate, until, screenshot, command, fixture: institutionInputApi, errors})
+  } else if (accountInputMode) {
+    await runAccountInputSmoke({navigate, evaluate, until, screenshot, command, fixture: accountInputApi, user, errors})
+  } else if (studentReturnMode) {
+    await runStudentReturnSmoke({navigate, evaluate, until, fixture: usersApi, errors})
+  } else if (usersMode) {
+    await runUserInputSmoke({navigate, evaluate, until, screenshot, command, fixture: usersApi, errors})
   } else if (intakeMode) {
     const run = process.argv.includes('--ingreso-workflow') ? runEnrollmentWorkflowSmoke : process.argv.includes('--ingreso-admin') ? runEnrollmentAdminSmoke : runEnrollmentSmoke
-    await run({navigate, evaluate, until, screenshot, command, fixture: intakeFixture, errors, apiReads, summaryOnly: process.argv.includes('--ingreso-summary')})
+    await run({navigate, evaluate, until, screenshot, command, fixture: intakeFixture, errors, apiReads, finalCertificate: finalCertificateMode, earlyPromotion: earlyPromotionMode, summaryOnly: process.argv.includes('--ingreso-summary')})
   } else if (aulaMode) {
     await navigate('/evaluacion/aula', 'Selecciona un grupo académico')
     assert.ok(await evaluate(`!document.body.innerText.includes('Docente de prueba')`), 'No debe cargar las aulas antes de elegir grupo.')
@@ -1395,6 +1866,14 @@ try {
       document.querySelector('.aula-nav-section-toggle').getAttribute('aria-expanded') === 'false' &&
       document.querySelector('.aula-section-toggle').getAttribute('aria-expanded') === 'false'`)
     await navigate('/evaluacion/aula/recursos/' + 'z'.repeat(24), 'Lee con atención.')
+    assert.ok(await evaluate(`document.querySelector('.aula-resource-page')?.textContent.includes('Un correo pendiente de revisión')`))
+    await evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Revisar correos').click()`)
+    await until(`!!document.querySelector('.aula-resource-page [aria-pressed]')`)
+    await evaluate(`document.querySelector('.aula-resource-page [aria-pressed]').click()`)
+    assert.equal(await evaluate(`[...document.querySelectorAll('button')].some(b=>b.textContent==='Autorizar un reenvío')`), false)
+    await evaluate(`(()=>{const e=document.querySelector('.aula-resource-page textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Ana recibió la guía.');e.dispatchEvent(new Event('input',{bubbles:true}))})()`)
+    await evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Confirmar que llegó').click()`)
+    await until(`document.querySelector('.aula-resource-page')?.textContent.includes('Entrega confirmada · Ana')`)
     await navigate('/evaluacion/aula/' + 'y'.repeat(24), 'Semana 1')
     assert.ok(await evaluate(`document.querySelector('.aula-nav-section-toggle').getAttribute('aria-expanded') === 'false' &&
       document.querySelector('.aula-section-toggle').getAttribute('aria-expanded') === 'false'`),
@@ -1865,7 +2344,8 @@ try {
     assert.deepEqual(errors, [])
     console.log('PASS: startup and F5: 1 /me, 0 /onboarding/status; no uncaught errors.')
   } else if (commercialMode) {
-    await runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests:commercialApi.requests,sleep})
+    const switchToSchool = () => Object.assign(user, {is_platform: false, tenant_channel: 't'.repeat(24), roles: ['rector']})
+    await runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests:commercialApi.requests,sleep,switchToSchool})
   } else if (platformMode) {
     await runSedesPlatformSmoke({fixture:sedesApi,navigate,evaluate,until,command})
     assert.equal(await evaluate(`localStorage.getItem('colegio-saas.auth-token')`), null)
@@ -2243,7 +2723,7 @@ try {
       await until(`document.querySelector('[data-testid="institutional-settings-panel"]')?.classList.contains('show')`)
     }
     await openInstitutionalMenu()
-    assert.ok(await evaluate(`(() => {const trigger=document.querySelector('[data-testid="institutional-settings-trigger"]'),panel=document.querySelector('[data-testid="institutional-settings-panel"]');return !!trigger && !!panel && trigger.parentElement===panel.parentElement && panel.classList.contains('menu-sub-dropdown') && trigger.parentElement.getAttribute('data-kt-menu-placement')?.includes('left-start') && [...panel.querySelectorAll('a[data-kt-nav]')].map(a=>a.getAttribute('data-kt-nav')).join(',') === '/ajustes-institucionales/datos,/ajustes-institucionales/horario,/ajustes-institucionales/correo,/ajustes-institucionales/sedes'})()`), 'Institutional settings must open a separate flyout with Datos, Horario, Conexión de correo electrónico and Sedes.')
+    assert.ok(await evaluate(`(() => {const trigger=document.querySelector('[data-testid="institutional-settings-trigger"]'),panel=document.querySelector('[data-testid="institutional-settings-panel"]');return !!trigger && !!panel && trigger.parentElement===panel.parentElement && panel.classList.contains('menu-sub-dropdown') && trigger.parentElement.getAttribute('data-kt-menu-placement')?.includes('left-start') && [...panel.querySelectorAll('a[data-kt-nav]')].map(a=>a.getAttribute('data-kt-nav')).join(',') === '/ajustes-institucionales/datos,/ajustes-institucionales/horario,/ajustes-institucionales/sedes,/ajustes-institucionales/correo'})()`), 'Institutional settings must open a separate flyout with Datos, Horario, Sedes and Conexión de correo electrónico.')
     await sleep(350)
     await screenshot('institutional-menu-mobile')
     await evaluate(`document.querySelector('[data-testid="institutional-settings-panel"] a[data-kt-nav="/ajustes-institucionales/datos"]').click()`)

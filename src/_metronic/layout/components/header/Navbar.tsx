@@ -37,8 +37,6 @@ const Navbar = ({minimal = false}: {minimal?: boolean}) => {
   const {activeColegio} = useImpersonation()
   const planLabel = institution?.plan?.name || (currentUser?.is_platform && !activeColegio ? intl.formatMessage({id: 'account.platform'}) : intl.formatMessage({id: 'account.planUnavailable'}))
 
-  // Platform search/quick tools stay separate from the school notification bell.
-  const showQuickIcons = !minimal && isPlatform && !activeColegio
   // El usuario de plataforma conserva sus permisos centrales (normalmente vacíos)
   // mientras administra un colegio; la sesión temporal se resuelve por cookie.
   const schoolContext = !isPlatform || !!activeColegio
@@ -57,15 +55,15 @@ const Navbar = ({minimal = false}: {minimal?: boolean}) => {
   // Replacing this HTML also removes the element bindings installed by KTMenu.
   const markup = useMemo(() => {
     const [before, after = ''] = withBase(getNavbarHtml(intl, {
-    minimal, showQuickIcons, canConfigureInstitution, canManageCampuses, canConfigureMail,
+    minimal, canUpgradePlan, canConfigureInstitution, canManageCampuses, canConfigureMail,
     canConfigureEnrollment, canConfigureBulletins, canConfigureIndicators,
     userName: currentUser?.name, userEmail: currentUser?.email, planLabel,
-    userAvatar: currentUser?.avatar_url, canUpgradePlan, canViewSubscription,
+    userAvatar: currentUser?.avatar_url, canViewSubscription,
     })).split(NAVBAR_NOTIFICATIONS_SLOT)
     return {before: {__html: before}, after: {__html: after}}
-  }, [intl, minimal, showQuickIcons, canConfigureInstitution, canManageCampuses,
+  }, [intl, minimal, canUpgradePlan, canConfigureInstitution, canManageCampuses,
     canConfigureMail, canConfigureEnrollment, canConfigureBulletins, canConfigureIndicators,
-    currentUser?.name, currentUser?.email, currentUser?.avatar_url, canUpgradePlan, canViewSubscription, planLabel])
+    currentUser?.name, currentUser?.email, currentUser?.avatar_url, canViewSubscription, planLabel])
 
   useEffect(() => {
     // Modo de tema: init nativo (bindea clicks de [data-kt-element="mode"], aplica el modo
@@ -132,7 +130,7 @@ const Navbar = ({minimal = false}: {minimal?: boolean}) => {
     // Fase de CAPTURA: KTMenu hace stopPropagation en algunos .menu-link, asi corremos antes.
     document.addEventListener('click', onClick, true)
     return () => document.removeEventListener('click', onClick, true)
-  }, [navigate, lang, logout, toast, intl, showQuickIcons, canConfigureInstitution, canManageCampuses, canConfigureMail, canConfigureEnrollment, canConfigureBulletins, canConfigureIndicators, currentUser?.name, currentUser?.email, currentUser?.avatar_url, canUpgradePlan, canViewSubscription, planLabel, minimal])
+  }, [navigate, lang, logout, toast, intl, markup, minimal])
 
   return (
     <div className='app-navbar flex-shrink-0'>

@@ -124,7 +124,7 @@ export const RecoveryRecord = ({item, canManage, saving, cancelling, onSave, onC
   const [manualChoice, setManualChoice] = useState(item.resultado_manual?.valoracion?.url_token ?? '')
   const [reason, setReason] = useState('')
   const [cancelReason, setCancelReason] = useState('')
-  const active = item.estado !== 'anulada'
+  const active = item.estado !== 'anulada' && item.estado !== 'sustituida'
   const visual = item.escala_visual.tipo === 'imagenes'
   const options = item.escala_visual.opciones
   const recovery = useWorkDraft({context: `recovery:${item.id}`, title: `${item.materia} · ${item.periodo ?? t('evaluacion.recuperaciones.annual')}`,
@@ -145,11 +145,17 @@ export const RecoveryRecord = ({item, canManage, saving, cancelling, onSave, onC
     <div className='d-flex flex-wrap gap-6 mb-4'>
       <RecoveryResultValue label={t(visual ? 'evaluacion.recuperaciones.originalVisual' : 'evaluacion.recuperaciones.original')} result={item.resultado_original} />
       {item.resultado_recuperacion && <RecoveryResultValue label={t(visual ? 'evaluacion.recuperaciones.gradeVisual' : 'evaluacion.recuperaciones.grade')} result={item.resultado_recuperacion} />}
-      {item.resultado_efectivo && <RecoveryResultValue label={t('evaluacion.recuperaciones.effective')} result={item.resultado_efectivo} />}
+      {item.resultado_efectivo && <RecoveryResultValue label={t(item.rectificacion ? 'evaluacion.recuperaciones.priorEffective' : 'evaluacion.recuperaciones.effective')} result={item.resultado_efectivo} />}
     </div>
     <div className='text-muted fs-7 mb-3'>{t('evaluacion.recuperaciones.policy')}: {t(`evaluacion.recuperaciones.policy.${item.politica}`)}</div>
     {item.plan_mejoramiento && <p>{item.plan_mejoramiento}</p>}
     {item.motivo && <p className='text-muted fs-7'>{item.motivo}</p>}
+    {item.rectificacion && <div className='border-start border-3 ps-3 mb-3'>
+      <strong>{t('evaluacion.recuperaciones.correctedGrade')} · {item.rectificacion.definitiva}</strong>
+      <div>{t('evaluacion.recuperaciones.previousStatus')} · {t('evaluacion.recuperaciones.status.' + item.rectificacion.estado_anterior)}</div>
+      <div>{item.rectificacion.motivo}</div>
+      <small>{item.rectificacion.responsable} · {intl.formatDate(item.rectificacion.fecha)}</small>
+    </div>}
     {active && item.motivo_bloqueo && <div className='alert alert-warning' role='status'>{item.motivo_bloqueo}</div>}
     {item.can_record && active && <>
       <form className='row g-3 align-items-end' onSubmit={event => {event.preventDefault(); const finishDraft = recovery.afterSave();
