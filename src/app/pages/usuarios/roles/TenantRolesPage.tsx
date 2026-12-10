@@ -13,9 +13,9 @@ import {useTenantRoleActions, useTenantRoles, type TenantRole, type TenantRoleCe
 export default function TenantRolesPage() {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({id}, values)
-  const {hasPermission, hasRole, isPlatform} = useAuthz()
+  const {hasPermission, hasRole} = useAuthz()
   const toast = useToast()
-  const allowed = !isPlatform && hasRole('rector') && hasPermission('usuarios.ajustar_permisos')
+  const allowed = hasRole('rector') && hasPermission('usuarios.ajustar_permisos')
   const {data, isLoading, error} = useTenantRoles(allowed)
   const {create, rename, remove, toggle} = useTenantRoleActions()
   const [tab, setTab] = useState<'matrix' | 'roles'>('matrix')

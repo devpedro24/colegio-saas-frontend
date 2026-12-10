@@ -1,9 +1,10 @@
 import {useEffect, useState} from 'react'
 import {Modal} from 'react-bootstrap'
 import {useIntl} from 'react-intl'
+import {BillingDate} from '@/app/shared/components/BillingDate'
 import {PaginationBar} from '@/app/shared/components/PaginationBar'
 import {useToast} from '@/lib/ui/toast'
-import {usePagedColegios, useUpdateMembershipStatus} from '../colegios/colegios.api'
+import {usePagedColegios, useUpdateMembership} from '../colegios/colegios.api'
 import type {Colegio, MembershipStatus} from '../colegios/colegios.types'
 import type {Plan} from './planes.types'
 import {useCommercialText} from './useCommercialText'
@@ -19,7 +20,8 @@ export function Memberships({plans}: {plans: Plan[]}) {
   const [perPage, setPerPage] = useState(20)
   const [editing, setEditing] = useState<Colegio | null>(null)
   const [status, setStatus] = useState<MembershipStatus>('pending')
-  const update = useUpdateMembershipStatus()
+  const [billingDate, setBillingDate] = useState('')
+  const update = useUpdateMembership()
   const {data, isLoading, isError, refetch} = usePagedColegios(page, perPage)
   const lastPage = data?.meta.last_page
 
@@ -28,9 +30,13 @@ export function Memberships({plans}: {plans: Plan[]}) {
   }, [page, lastPage])
 
   const planNames = new Map(plans.map(plan => [plan.key, plan.name]))
+  const statusChanged = status !== editing?.membership_status
+  const billingDateChanged = billingDate !== (editing?.billing_date ?? '')
+  const hasChanges = statusChanged || billingDateChanged
   const startEditing = (colegio: Colegio) => {
     update.reset()
     setStatus(colegio.membership_status)
+    setBillingDate(colegio.billing_date ?? '')
     setEditing(colegio)
   }
 
@@ -53,6 +59,7 @@ export function Memberships({plans}: {plans: Plan[]}) {
                   <th scope='col'>{t('colegios.field.plan')}</th>
                   <th scope='col'>{t('common.status')}</th>
                   <th className='text-end' scope='col'>{t('commercial.monthlyTotal')}</th>
+                  <th scope='col'>{t('billing.nextDate')}</th>
                   <th scope='col' className='text-end'>{t('common.actions')}</th>
                 </tr>
               </thead>
@@ -67,6 +74,7 @@ export function Memberships({plans}: {plans: Plan[]}) {
                     <td className='text-end text-nowrap'>{quote?.monthly_total == null
                       ? t('commercial.noRecordedPrice')
                       : intl.formatNumber(quote.monthly_total, {style: 'currency', currency: quote.currency, maximumFractionDigits: 0})}</td>
+                    <td className='text-nowrap'><BillingDate date={colegio.next_billing_date} /></td>
                     <td className='text-end'>
                       <button type='button' className='btn btn-sm btn-light-primary' aria-label={t('commercial.editSchoolMembership', {school: colegio.name})} onClick={() => startEditing(colegio)}>
                         {t('commercial.editMembership')}
@@ -91,8 +99,12 @@ export function Memberships({plans}: {plans: Plan[]}) {
         onHide={() => {if (!update.isPending) setEditing(null)}}>
         <form onSubmit={event => {
           event.preventDefault()
-          if (update.isPending || status === editing.membership_status) return
-          update.mutate({slug: editing.slug, status}, {onSuccess: () => {
+          if (update.isPending || !hasChanges) return
+          const input = {
+            ...(statusChanged ? {status} : {}),
+            ...(billingDateChanged ? {billing_date: billingDate || null} : {}),
+          }
+          update.mutate({slug: editing.slug, input}, {onSuccess: () => {
             toast.success(t('commercial.membershipSaved'))
             setEditing(null)
           }})
@@ -106,11 +118,16 @@ export function Memberships({plans}: {plans: Plan[]}) {
               onChange={event => setStatus(event.target.value as MembershipStatus)}>
               {statuses.map(value => <option key={value} value={value}>{t(`commercial.membership.${value}`)}</option>)}
             </select>
+            <label className='form-label mt-5' htmlFor='membership-billing-date'>{t('commercial.billingDate')}</label>
+            <input className='form-control' type='date' id='membership-billing-date' value={billingDate}
+              min='0001-01-01' max='9999-12-31' aria-describedby='membership-billing-help' disabled={update.isPending}
+              onChange={event => setBillingDate(event.target.value)} />
+            <p id='membership-billing-help' className='text-muted fs-7 mt-2 mb-0'>{t('commercial.billingDateHelp')}</p>
             {update.isError && <p className='text-danger mt-3 mb-0' role='alert'>{t('commercial.membershipSaveError')}</p>}
           </Modal.Body>
           <Modal.Footer>
             <button type='button' className='btn btn-light' disabled={update.isPending} onClick={() => setEditing(null)}>{t('common.cancel')}</button>
-            <button type='submit' className='btn btn-primary' disabled={update.isPending || status === editing.membership_status}>
+            <button type='submit' className='btn btn-primary' disabled={update.isPending || !hasChanges}>
               {update.isPending ? t('common.pleaseWait') : t('common.saveChanges')}
             </button>
           </Modal.Footer>

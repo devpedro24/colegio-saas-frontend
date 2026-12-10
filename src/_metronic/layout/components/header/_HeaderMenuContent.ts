@@ -3,6 +3,7 @@
 // se resuelven con intl.formatMessage ANTES de inyectar (no se puede usar <FormattedMessage>
 // dentro de un string HTML). Los textos viven en los catálogos de idiomas.
 import type {IntlShape} from 'react-intl'
+import type {Authz} from '@/app/modules/auth/core/authz'
 
 export const renderHeaderDropdown = (title: string, items: {label: string; path: string; icon?: string}[]) => {
   const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -105,4 +106,40 @@ export const getHeaderMenuHtml = (
   const auditBlock = platformMode ? `<div class="menu-item"><a class="menu-link" href="/configuracion/auditoria" data-kt-nav="/configuracion/auditoria"><span class="menu-icon"><i class="ki-solid ki-notepad fs-3"></i></span><span class="menu-title">${esc(t('audit.title'))}</span></a></div>` : ''
   const membershipBlock = platformMode ? moduleLink('header.menu.memberships', '/configuracion/planes') : ''
   return `${academicoBlock}${modulosBlock}${usersBlock}${configBlock}${auditBlock}${membershipBlock}`
+}
+
+export function getAuthorizedHeaderMenuHtml(
+  intl: IntlShape,
+  {isPlatform, isSuperadminImpersonating, hasPermission, hasRole, hasFeature}: Authz,
+  session: {isTenantUser: boolean; activeColegio: boolean},
+) {
+  // Los permisos de un usuario del colegio ya están filtrados por su plan.
+  // Durante la suplantación, el menú verifica las capacidades del plan explícitamente.
+  const canAccessAcademics = !isSuperadminImpersonating || hasFeature('academico')
+  const canAccessAttendance = !isSuperadminImpersonating || hasFeature('asistencia')
+
+  return getHeaderMenuHtml(intl, {
+    ...session,
+    isPlatform,
+    canManageUsers: hasPermission('usuarios.gestionar') || hasPermission('estudiantes.egreso.gestionar') || hasPermission('estudiantes.reincorporacion.autorizar'),
+    canManageRbac: hasRole('rector') && hasPermission('usuarios.ajustar_permisos'),
+    canViewPreinformes: hasFeature('preinformes') && (hasPermission('academico.preinformes.ver') || hasPermission('academico.preinformes.gestionar')),
+    canViewIndicators: canAccessAcademics && (hasPermission('indicadores.base.gestionar') || hasPermission('indicadores.grupo.ver')),
+    canManageYears: canAccessAcademics && hasPermission('academico.anos.gestionar'),
+    canManageStructure: canAccessAcademics && hasPermission('academico.estructura.gestionar'),
+    canManageStudyPlan: canAccessAcademics && hasPermission('academico.plan_estudios.gestionar'),
+    canConfigureAcademics: canAccessAcademics && hasPermission('academico.configurar'),
+    canViewGradebook: canAccessAcademics && (hasPermission('notas.ver_consolidado_todos') || hasPermission('notas.editar_no_dicta') || hasPermission('notas.registrar_materia_asignada')),
+    canViewBulletins: canAccessAcademics && (hasPermission('boletines.grupo.ver') || hasPermission('boletines.emisiones.ver') || hasPermission('notas.ver_propias')),
+    canViewPayments: hasFeature('pagos_pension') && hasPermission('pagos.ver'),
+    canViewFinancialReports: hasFeature('reportes_financieros') && hasPermission('reportes.financieros'),
+    canManageIntake: canAccessAcademics && ['ingreso.ver', 'ingreso.configurar', 'ingreso.revisar', 'ingreso.decidir', 'ingreso.asignar'].some(hasPermission),
+    canManageEnrollments: canAccessAcademics && hasPermission('academico.matriculas.gestionar'),
+    canViewAula: canAccessAcademics && hasFeature('aula') && (hasPermission('aula.ver_todas') || hasPermission('aula.ver_asignadas') || hasPermission('aula.ver_propias')),
+    canViewAttendance: canAccessAttendance && (hasPermission('asistencia.registrar_clases') ||
+      hasPermission('asistencia.justificar_propia') || hasPermission('asistencia.correccion.aprobar') ||
+      hasPermission('asistencia.correccion.solicitar') ||
+      (hasPermission('asistencia.consultar_grupo') &&
+        (hasRole('rector') || hasRole('coord_academico') || hasRole('coord_combinado') || isPlatform))),
+  })
 }

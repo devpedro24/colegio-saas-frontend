@@ -57,9 +57,10 @@ const academicCacheMode = process.argv.includes('--academic-cache')
 const realtimeMode = process.argv.includes('--realtime') || academicCacheMode
 const paginationMode = process.argv.includes('--pagination')
 const commercialMode = process.argv.includes('--commercial')
-const commercialApi = commercialMode || process.argv.includes('--mobile-navigation') ? commercialFixture() : null
-const platformMode = process.argv.includes('--platform') || commercialMode
-const sedesApi = sedesMode || (platformMode && !commercialMode) ? sedesFixture() : null
+const auditMode = process.argv.includes('--audit')
+const commercialApi = commercialMode || auditMode || process.argv.includes('--mobile-navigation') ? commercialFixture() : null
+const platformMode = process.argv.includes('--platform') || commercialMode || auditMode
+const sedesApi = sedesMode || (platformMode && !commercialMode && !auditMode) ? sedesFixture() : null
 const performanceMode = process.argv.includes('--performance')
 const cacheMode = process.argv.includes('--cache')
 const teacherEquivalenceMode = process.argv.includes('--teacher-equivalence')
@@ -720,7 +721,7 @@ try {
         apiReads.push(url.pathname)
         detailedReads.push(url.pathname + url.search)
       } else apiWrites.push(url.pathname)
-      if (rbacMode && req.method === 'GET' && url.pathname === '/api/rbac/roles') {
+      if (rbacMode && req.method === 'GET' && url.pathname === '/api/school-rbac/roles') {
         res.setHeader('Content-Type', 'application/json')
         res.end(JSON.stringify(rbacFixture))
         return
@@ -2343,7 +2344,12 @@ try {
     assert.equal(reloadReads.filter(path => path === '/api/onboarding/status').length, 0)
     assert.deepEqual(errors, [])
     console.log('PASS: startup and F5: 1 /me, 0 /onboarding/status; no uncaught errors.')
+  } else if (auditMode) {
+    const {runAuditSmoke} = await import('./audit-smoke.mjs')
+    await runAuditSmoke({fixtures, navigate, until, evaluate, command, screenshot, detailedReads, errors})
   } else if (commercialMode) {
+    fixtures['/api/colegios'].data.push({name: 'Escuela sin logo', slug: 'escuela-sin-logo',
+      legal_name: null, nit: null, plan: 'estandar', status: 'active', subdomain: 'escuela-sin-logo.localhost', created_at: null})
     const switchToSchool = () => Object.assign(user, {is_platform: false, tenant_channel: 't'.repeat(24), roles: ['rector']})
     await runCommercialSmoke({navigate,evaluate,until,screenshot,command,errors,requests:commercialApi.requests,sleep,switchToSchool})
   } else if (platformMode) {
@@ -2363,6 +2369,7 @@ try {
     user.institution = {name: 'Colegio real', plan: {key: 'premium', name: 'Premium'}}
     user.profile_capabilities = {edit_name: true, edit_email: true, edit_phone: true, google_link: false}
     fixtures['/api/subscription'] = {school:'Colegio real', labels:{academico:'plan.f.academico'},
+      billing_date: '2028-01-31', next_billing_date: '2028-02-29',
       plan:{name:'Premium',features:['academico'],storage_gb:5}, contract:{students:120,sites:3,addons:[]}, storage_used:1024**3,
       quote:{monthly_total:300000,annual_reference:3600000,addon_lines:[]}}
     Object.assign(fixtures['/api/subscription'].labels, {nucleo:'plan.f.nucleo',asistencia:'plan.f.asistencia',preinformes:'plan.f.preinformes',comunicacion_basica:'plan.f.comunicacionBasica',boletines_predefinidos:'plan.f.presets'})
@@ -2414,7 +2421,10 @@ try {
     await until(`Number(getComputedStyle(document.querySelector('.account-user-menu')).opacity) >= 0.99`)
     await sleep(250)
     await screenshot('profile-menu-mobile')
-    await navigate('/account/subscription', 'Cupos de estudiantes contratados')
+    await evaluate(`document.querySelector('.account-user-menu [data-kt-nav="/account/subscription"]').click()`)
+    await until(`location.pathname === '/account/subscription' && document.body.innerText.includes('Cupos de estudiantes contratados')`)
+    assert.equal(await evaluate(`document.querySelector('.account-subscription time').dateTime`), '2028-02-29')
+    assert.ok(await evaluate(`document.querySelector('.account-subscription').innerText.includes('Día 31 de cada mes')`))
     assert.ok(await evaluate(`document.body.innerText.includes('120') && document.body.innerText.includes('300.000') && document.body.innerText.includes('3.600.000')`))
     assert.ok(await evaluate(`document.querySelector('.account-summary__tabs a[href="/account/subscription"]').classList.contains('active')`))
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'Subscription must fit mobile.')

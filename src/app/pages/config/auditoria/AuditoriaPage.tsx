@@ -3,23 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useIntl } from "react-intl";
 import { api } from "@/lib/api/client";
 import { PageTitle } from "@/_metronic/layout/core";
-import { Modal } from "react-bootstrap";
 import { Content } from "@/_metronic/layout/components/content";
-
-type Entry = {
-  id: string;
-  actor_email: string | null;
-  actor_rol: string | null;
-  impersonated_by?: string | null;
-  accion: string;
-  recurso: string;
-  recurso_id: string | null;
-  created_at: string;
-  ip: string | null;
-  valor_previo: unknown;
-  valor_nuevo: unknown;
-  motivo: string | null;
-};
+import { AuditDetail } from "./AuditDetail";
+import { AUDIT_TIME_ZONE, auditActivity, auditActions, auditActor, auditTimestamp, type AuditEntry } from "./auditPresentation";
 const initial = {
   colegio_slug: "",
   actor: "",
@@ -32,11 +18,11 @@ const initial = {
 
 export default function AuditoriaPage() {
   const intl = useIntl();
-  const t = (id: string) => intl.formatMessage({ id }, { name: "" });
+  const t = (id: string) => intl.formatMessage({ id });
   const [draft, setDraft] = useState(initial);
   const [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Entry | null>(null);
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
   const tenants = useQuery({
     queryKey: ["audit-tenants"],
     queryFn: () =>
@@ -44,7 +30,7 @@ export default function AuditoriaPage() {
         "/platform/auditoria/colegios",
       ),
   });
-  const params = new URLSearchParams({ page: String(page), per_page: "25" });
+  const params = new URLSearchParams({ page: String(page), per_page: "25", timezone: AUDIT_TIME_ZONE });
   Object.entries(filters).forEach(([key, value]) => {
     if (value) params.set(key, value);
   });
@@ -52,12 +38,15 @@ export default function AuditoriaPage() {
     queryKey: ["audit", filters, page],
     queryFn: () =>
       api.get<{
-        data: Entry[];
+        data: AuditEntry[];
         current_page: number;
         last_page: number;
         total: number;
       }>(`/platform/auditoria?${params}`),
   });
+  const school = filters.colegio_slug
+    ? tenants.data?.data.find((item) => item.slug === filters.colegio_slug)?.name ?? filters.colegio_slug
+    : t("audit.platform");
   function submit(event: FormEvent) {
     event.preventDefault();
     setFilters({ ...draft });
@@ -99,7 +88,17 @@ export default function AuditoriaPage() {
                   <label className="form-label" htmlFor={`audit-${field}`}>
                     {t(`audit.${field}`)}
                   </label>
-                  <input
+                  {field === "accion" ? (
+                    <select
+                      id="audit-accion"
+                      className="form-select"
+                      value={draft.accion}
+                      onChange={(e) => setDraft({ ...draft, accion: e.target.value })}
+                    >
+                      <option value="">{t("audit.allActions")}</option>
+                      {auditActions.map((action) => <option key={action} value={action}>{t(`audit.filterAction.${action}`)}</option>)}
+                    </select>
+                  ) : <input
                     id={`audit-${field}`}
                     type={
                       field === "desde" || field === "hasta" ? "date" : "text"
@@ -109,7 +108,7 @@ export default function AuditoriaPage() {
                     onChange={(e) =>
                       setDraft({ ...draft, [field]: e.target.value })
                     }
-                  />
+                  />}
                 </div>
               ))}
               <div className="col-12 d-flex gap-3">
@@ -146,58 +145,44 @@ export default function AuditoriaPage() {
                   <table className="table table-row-dashed align-middle gs-3 gy-4">
                     <thead>
                       <tr>
-                        {[
-                          "date",
-                          "actor",
-                          "rol",
-                          "accion",
-                          "recurso",
-                          "details",
-                        ].map((key) => (
-                          <th key={key}>{t(`audit.${key}`)}</th>
-                        ))}
+                        <th scope="col" className="text-nowrap">
+                          {t("audit.date")}
+                          <small className="text-muted d-block">{t("audit.timeZone")}</small>
+                        </th>
+                        <th scope="col">{t("audit.actor")}</th>
+                        <th scope="col">{t("audit.activity")}</th>
+                        <th scope="col" className="text-end">{t("audit.details")}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {logs.data?.data.map((entry) => (
-                        <tr key={entry.id}>
-                          <td className="text-nowrap">
-                            {intl.formatDate(entry.created_at, {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })}
-                          </td>
-                          <td>
-                            {entry.actor_email || t("audit.system")}
-                            {entry.impersonated_by && (
-                              <div className="text-warning">
-                                {entry.impersonated_by}
-                              </div>
-                            )}
-                          </td>
-                          <td>{entry.actor_rol || "—"}</td>
-                          <td>
-                            <span className="badge badge-light-primary">
-                              {entry.accion}
-                            </span>
-                          </td>
-                          <td>
-                            {entry.recurso}{" "}
-                            {entry.recurso_id && (
-                              <small>#{entry.recurso_id}</small>
-                            )}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-light-primary"
-                              onClick={() => setSelected(entry)}
-                            >
-                              {t("audit.details")}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {logs.data?.data.map((entry) => {
+                        const timestamp = auditTimestamp(entry.created_at, intl);
+                        const actor = auditActor(entry, intl);
+                        return (
+                          <tr key={entry.id}>
+                            <td className="text-nowrap">
+                              <time dateTime={entry.created_at}>
+                                <span className="d-block fw-semibold">{timestamp.date}</span>
+                                <span className="d-block text-gray-700">{timestamp.time}</span>
+                              </time>
+                            </td>
+                            <td className="text-break">
+                              {actor.name}
+                              <small className="d-block text-gray-700">{actor.role}</small>
+                            </td>
+                            <td className="fw-semibold">{auditActivity(entry, intl)}</td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-light-primary"
+                                onClick={() => setSelected(entry)}
+                              >
+                                {t("audit.details")}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -206,9 +191,9 @@ export default function AuditoriaPage() {
                     {t("audit.empty")}
                   </p>
                 )}
-                <div className="d-flex justify-content-between align-items-center mt-5">
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5">
                   <span>
-                    {logs.data?.total ?? 0} {t("audit.records")}
+                    {intl.formatNumber(logs.data?.total ?? 0)} {t("audit.records")}
                   </span>
                   <div className="d-flex gap-3 align-items-center">
                     <button
@@ -217,7 +202,7 @@ export default function AuditoriaPage() {
                       onClick={() => setPage(page - 1)}
                       aria-label={t("audit.previous")}
                     >
-                      â†
+                      <i className="ki-outline ki-left" aria-hidden="true" />
                     </button>
                     <span>
                       {page} / {logs.data?.last_page ?? 1}
@@ -230,7 +215,7 @@ export default function AuditoriaPage() {
                       onClick={() => setPage(page + 1)}
                       aria-label={t("audit.next")}
                     >
-                      â†’
+                      <i className="ki-outline ki-right" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -238,43 +223,7 @@ export default function AuditoriaPage() {
             )}
           </div>
         </div>
-        <Modal show={!!selected} onHide={() => setSelected(null)} size="xl">
-          <Modal.Header closeButton>
-            <Modal.Title>
-              {t("audit.details")} {selected && `#${selected.id}`}
-            </Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            {selected && (
-              <>
-                <p>IP: {selected.ip || "?"}</p>
-                {selected.motivo && <p>{selected.motivo}</p>}
-                <div className="row g-5">
-                  {(["valor_previo", "valor_nuevo"] as const).map((key) => (
-                    <div className="col-lg-6" key={key}>
-                      <h4>{t(`audit.${key}`)}</h4>
-                      <pre
-                        className="bg-light p-5 rounded"
-                        style={{
-                          maxHeight: 400,
-                          whiteSpace: "pre-wrap",
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {JSON.stringify(selected[key], null, 2)}
-                      </pre>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </Modal.Body>
-          <Modal.Footer>
-            <button type="button" className="btn btn-light" onClick={() => setSelected(null)}>
-              {t("common.close")}
-            </button>
-          </Modal.Footer>
-        </Modal>
+        {selected && <AuditDetail entry={selected} school={school} onClose={() => setSelected(null)} />}
       </Content>
     </>
   );

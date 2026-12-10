@@ -89,7 +89,7 @@ export function resourceForPath(path: string): string {
     ingreso: 'enrollment-intake', matriculas: 'enrollment-intake', 'ingreso-publico': 'enrollment-intake', indicadores: 'indicators',
     'correo-institucional': 'school-mail',
     horarios: 'schedule', asignaciones: 'schedule', asistencias: 'attendance', evaluacion: 'evaluation', aula: 'aula', preinformes: 'academic', siee: 'academic-config', config: 'academic-config', eventos: 'events',
-    onboarding: 'institution', branding: 'institution', 'school-branding': 'institution', usuarios: 'users', rbac: 'rbac', colegios: 'schools', plans: 'plans',
+    onboarding: 'institution', branding: 'institution', 'school-branding': 'institution', usuarios: 'users', rbac: 'rbac', 'school-rbac': 'rbac', colegios: 'schools', plans: 'plans',
     planes: 'plans', account: 'account', mfa: 'account', storage: 'storage'} as Record<string, string>)[root] ?? 'all'
 }
 

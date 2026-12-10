@@ -1,18 +1,9 @@
 import {useEffect, useMemo, useState} from 'react'
 import {useIntl} from 'react-intl'
-import {toAbsoluteUrl} from '../../../helpers'
-
-// Ítem del selector de caritas. Puede pintarse con avatar (demo) o con inicial (colegios reales).
-// `isPlatform` marca la carita FIJA "Plataforma" (siempre primera, no entra en la rotación MRU).
-export type RailItem = {
-  id: string
-  name: string
-  avatar?: string
-  initial?: string
-  isPlatform?: boolean
-}
+import {RailAvatar, type RailItem} from './RailAvatar'
 
 // Alias retro-compatible con el nombre anterior del tipo.
+export type {RailItem} from './RailAvatar'
 export type Team = RailItem
 
 type Props = {
@@ -29,25 +20,6 @@ type Props = {
 // la lista; se ven máximo ~MAX_VISIBLE a la vez y el resto queda tras un scroll interno.
 const MAX_RECENT = 5
 const MAX_VISIBLE = 9
-
-/** Carita: avatar si lo hay; si no, inicial en un círculo (color distinto para "Plataforma"). */
-function Face({item, size}: {item: RailItem; size: number}) {
-  if (item.avatar) {
-    return (
-      <div className={`symbol symbol-${size}px symbol-circle`}>
-        <img src={toAbsoluteUrl(`media/avatars/${item.avatar}`)} alt={item.name} />
-      </div>
-    )
-  }
-  const cls = item.isPlatform ? 'bg-primary text-inverse-primary' : 'bg-light-primary text-primary'
-  return (
-    <div className={`symbol symbol-${size}px symbol-circle`}>
-      <span className={`symbol-label fw-bold ${cls}`}>
-        {item.initial ?? item.name.charAt(0).toUpperCase()}
-      </span>
-    </div>
-  )
-}
 
 // Selector estilo "Thunder" adaptado a clases Metronic: trigger = carita + nombre + chevron; al
 // abrir, lista de opciones seleccionables (check en la activa) con scroll interno y buscador al
@@ -118,7 +90,7 @@ const MobileTeamSelector = ({items, activeId, onSelect, searchPlaceholder}: Prop
         onClick={() => setOpen((v) => !v)}
       >
         <div className='me-3'>
-          <Face item={current} size={35} />
+          <RailAvatar item={current} size={35} />
         </div>
         <span className='fw-bold text-gray-800 flex-grow-1 text-start'>{current.name}</span>
         <i className={`ki-solid ki-down fs-3 text-gray-500${open ? ' rotate-180' : ''}`}></i>
@@ -143,7 +115,7 @@ const MobileTeamSelector = ({items, activeId, onSelect, searchPlaceholder}: Prop
                   }}
                 >
                   <div className='me-3'>
-                    <Face item={t} size={25} />
+                    <RailAvatar item={t} size={25} />
                   </div>
                   <span className='flex-grow-1'>{t.name}</span>
                   {t.id === activeId && <i className='ki-solid ki-check fs-2 text-primary'></i>}

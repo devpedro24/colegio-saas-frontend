@@ -2,6 +2,7 @@ import {useIntl} from 'react-intl'
 import {useQuery} from '@tanstack/react-query'
 import {Navigate} from 'react-router-dom'
 import {api} from '@/lib/api/client'
+import {BillingDate} from '@/app/shared/components/BillingDate'
 import {useAuth} from '../../auth'
 import {useImpersonation} from '../../impersonation/impersonation.store'
 import {canManageSchoolSubscription} from '../accountAccess'
@@ -9,6 +10,8 @@ import type {SubscriptionQuote} from '@/app/pages/config/planes/planes.types'
 
 type SubscriptionSummary = {
   school: string
+  billing_date: string | null
+  next_billing_date: string | null
   labels: Record<string, string>
   plan: {name: string; storage_gb: number | null; features: string[]} | null
   contract: {students: number; sites: number; addons: string[]} | null
@@ -61,6 +64,14 @@ export function Subscription() {
           {t('header.navbar.upgrade')} {t('header.navbar.planWord')}
         </button>}
       </div>
+
+      <dl className='d-flex flex-wrap align-items-baseline gap-3 border rounded px-4 py-3 mb-7'>
+        <dt className='text-gray-700'>{t('billing.nextDate')}</dt>
+        <dd className='fw-bold text-gray-900 mb-0'><BillingDate date={data.next_billing_date} /></dd>
+        {data.billing_date && <dd className='text-muted mb-0'>
+          {intl.formatMessage({id: 'billing.monthlyDay'}, {day: Number(data.billing_date.slice(-2))})}
+        </dd>}
+      </dl>
 
       {!data.contract ? <div className='alert alert-warning'>{t('account.subscription.unconfigured')}</div> : <div className='account-subscription__metrics mb-8'>
         <div className='account-subscription__metric account-subscription__price'>

@@ -1,8 +1,10 @@
 ﻿import {FC, useMemo, useState} from 'react'
 import {useIntl} from 'react-intl'
+import {useSearchParams} from 'react-router-dom'
 import {PageLink, PageTitle} from '../../../../_metronic/layout/core'
 import {Content} from '../../../../_metronic/layout/components/content'
 import {useToast} from '@/lib/ui/toast'
+import {BillingDate} from '@/app/shared/components/BillingDate'
 import {useColegios, useUpdateColegioStatus} from './colegios.api'
 import {Colegio} from './colegios.types'
 import {CreateColegioDialog} from './components/CreateColegioDialog'
@@ -41,7 +43,8 @@ const ColegiosPage: FC = () => {
   ]
 
   const [search, setSearch] = useState('')
-  const [showCreate, setShowCreate] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const showCreate = searchParams.get('crear') === '1'
   const [editing, setEditing] = useState<Colegio | null>(null)
   const [pwdColegio, setPwdColegio] = useState<Colegio | null>(null)
   const [sedesColegio, setSedesColegio] = useState<Colegio | null>(null)
@@ -50,6 +53,18 @@ const ColegiosPage: FC = () => {
   const toast = useToast()
   const {data, isLoading, isError} = useColegios()
   const updateStatus = useUpdateColegioStatus()
+
+  const closeCreate = () => {
+    const params = new URLSearchParams(searchParams)
+    params.delete('crear')
+    setSearchParams(params, {replace: true})
+  }
+
+  const openCreate = () => {
+    const params = new URLSearchParams(searchParams)
+    params.set('crear', '1')
+    setSearchParams(params)
+  }
 
   const statusBadge = (status: string) => ({
     className: STATUS_CLASS[status] ?? 'badge badge-light-secondary',
@@ -117,7 +132,7 @@ const ColegiosPage: FC = () => {
               {/* end::Search */}
 
               {/* begin::New */}
-              <button type='button' className='btn btn-primary' onClick={() => setShowCreate(true)}>
+              <button type='button' className='btn btn-primary' onClick={openCreate}>
                 <i className='ki-duotone ki-plus fs-2'></i>
                 {t('colegios.new')}
               </button>
@@ -160,7 +175,9 @@ const ColegiosPage: FC = () => {
                       <th className='min-w-175px'>{t('common.subdomain')}</th>
                       <th className='min-w-100px'>{t('colegios.col.plan')}</th>
                       <th className='min-w-125px'>{t('common.status')}</th>
-                      <th className='min-w-200px text-end'>{t('common.actions')}</th>
+                      <th scope='col' className='min-w-125px'>{t('billing.nextDate')}</th>
+                      <th scope='col' className='min-w-125px text-end'>{t('common.actions')}</th>
+                      <th scope='col' className='min-w-100px text-center'>{t('colegios.enable')}</th>
                     </tr>
                   </thead>
                   {/* end::Head */}
@@ -195,6 +212,7 @@ const ColegiosPage: FC = () => {
                           <td>
                             <span className={status.className}>{status.label}</span>
                           </td>
+                          <td className='text-nowrap'><BillingDate date={c.next_billing_date} /></td>
                           {/* Acciones */}
                           <td>
                             <div className='d-flex align-items-center justify-content-end flex-shrink-0'>
@@ -225,7 +243,7 @@ const ColegiosPage: FC = () => {
                               {/* Sedes del colegio */}
                               <button
                                 type='button'
-                                className='btn btn-icon btn-light btn-sm me-4'
+                                className='btn btn-icon btn-light btn-sm'
                                 title={t('colegios.sedes.title')}
                                 onClick={() => setSedesColegio(c)}
                               >
@@ -234,17 +252,20 @@ const ColegiosPage: FC = () => {
                                   <span className='path2'></span>
                                 </i>
                               </button>
-                              {/* Habilitar / Inhabilitar */}
-                              <div className='form-check form-switch form-check-solid'>
-                                <input
-                                  className='form-check-input'
-                                  type='checkbox'
-                                  checked={enabled}
-                                  disabled={rowPending}
-                                  onChange={() => onToggle(c, !enabled)}
-                                  title={enabled ? t('colegios.disable') : t('colegios.enable')}
-                                />
-                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className='form-check form-switch form-check-solid d-flex justify-content-center m-0 p-0'>
+                              <input
+                                className='form-check-input m-0'
+                                type='checkbox'
+                                role='switch'
+                                aria-label={intl.formatMessage({id: 'colegios.enableAccess'}, {name: c.name})}
+                                checked={enabled}
+                                disabled={rowPending}
+                                onChange={() => onToggle(c, !enabled)}
+                                title={enabled ? t('colegios.disable') : t('colegios.enable')}
+                              />
                             </div>
                           </td>
                         </tr>
@@ -252,7 +273,7 @@ const ColegiosPage: FC = () => {
                     })}
                     {filtered.length === 0 && (
                       <tr>
-                        <td colSpan={5} className='text-center text-muted py-10'>
+                        <td colSpan={7} className='text-center text-muted py-10'>
                           {intl.formatMessage({id: 'common.empty'}, {name: intl.formatMessage({id: 'entity.colegio'})})}
                         </td>
                       </tr>
@@ -270,7 +291,7 @@ const ColegiosPage: FC = () => {
       </Content>
 
       {/* Modales conectados al backend real */}
-      <CreateColegioDialog show={showCreate} onClose={() => setShowCreate(false)} />
+      {showCreate && <CreateColegioDialog show onClose={closeCreate} />}
       <EditColegioDialog
         show={editing !== null}
         colegio={editing}

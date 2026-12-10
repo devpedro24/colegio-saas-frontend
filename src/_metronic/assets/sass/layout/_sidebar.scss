@@ -8,6 +8,11 @@
         margin-top: $app-header-base-height;      
         margin-left: $app-layout-gap;
         margin-right: calc(#{$app-layout-gap} + #{$app-sidebar-base-width});  
+
+        .app-sidebar-navbar {
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
         
         .app-navbar {         
             @include border-radius($border-radius-lg);

@@ -63,7 +63,7 @@ const TenantUsuariosPage: FC = () => {
   const [returnUser, setReturnUser] = useState<Usuario | null>(null)
   const [returnReason, setReturnReason] = useState('')
   const reincorporar = useReincorporarEstudiante()
-  const canAdjustRoles = !authz.isPlatform && authz.hasRole('rector') && authz.hasPermission('usuarios.ajustar_permisos')
+  const canAdjustRoles = authz.hasRole('rector') && authz.hasPermission('usuarios.ajustar_permisos')
   const {data, isLoading, isError} = useUsuarios(page, pageSize,
     canManage ? 'all' : canMarkDeparture ? 'departure' : canAuthorizeReturn ? 'return' : null)
   const del = useDeleteUsuario()

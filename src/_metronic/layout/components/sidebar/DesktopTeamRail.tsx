@@ -1,8 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import {createPortal} from 'react-dom'
 import {useIntl} from 'react-intl'
-import {toAbsoluteUrl} from '../../../helpers'
-import {RailItem} from './MobileTeamSelector'
+import {RailAvatar, type RailItem} from './RailAvatar'
 
 type Props = {
   items: RailItem[]
@@ -27,25 +26,6 @@ const MAX_RECENT = 5
 const MAX_VISIBLE = 9
 const POPOVER_WIDTH = 280
 const POPOVER_MAX_HEIGHT = 440
-
-/** Carita: avatar si lo hay; si no, inicial en un círculo (color distinto para "Plataforma"). */
-function Face({item, size}: {item: RailItem; size: number}) {
-  if (item.avatar) {
-    return (
-      <div className={`symbol symbol-${size}px symbol-circle`}>
-        <img src={toAbsoluteUrl(`media/avatars/${item.avatar}`)} alt={item.name} />
-      </div>
-    )
-  }
-  const cls = item.isPlatform ? 'bg-primary text-inverse-primary' : 'bg-light-primary text-primary'
-  return (
-    <div className={`symbol symbol-${size}px symbol-circle`}>
-      <span className={`symbol-label fw-bold ${cls}`}>
-        {item.initial ?? item.name.charAt(0).toUpperCase()}
-      </span>
-    </div>
-  )
-}
 
 const DesktopTeamRail = ({items, activeId, onSelect, searchTitle, searchPlaceholder}: Props) => {
   const intl = useIntl()
@@ -150,12 +130,12 @@ const DesktopTeamRail = ({items, activeId, onSelect, searchTitle, searchPlacehol
             key={t.id}
             type='button'
             title={t.name}
-            className='btn btn-icon btn-default mx-auto mb-4 p-0'
+            aria-label={t.name}
+            aria-current={active ? 'true' : undefined}
+            className='btn btn-icon btn-default w-40px h-40px mx-auto mb-4 p-0 flex-shrink-0'
             onClick={() => pick(t)}
           >
-            <div style={{boxShadow: active ? '0 0 0 3px var(--bs-primary)' : undefined, borderRadius: '50%'}}>
-              <Face item={t} size={40} />
-            </div>
+            <RailAvatar item={t} size={40} active={active} />
           </button>
         )
       })}
@@ -169,7 +149,7 @@ const DesktopTeamRail = ({items, activeId, onSelect, searchTitle, searchPlacehol
           searchTitle ??
           intl.formatMessage({id: 'common.search'}, {name: intl.formatMessage({id: 'entity.colegio'})})
         }
-        className={`btn btn-icon btn-color-gray-600 btn-active-color-primary w-40px h-40px mx-auto mb-4${
+        className={`btn btn-icon btn-color-gray-600 btn-active-color-primary w-40px h-40px mx-auto mb-4 flex-shrink-0${
           searchOpen ? ' active' : ''
         }`}
         onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}
@@ -230,7 +210,7 @@ const DesktopTeamRail = ({items, activeId, onSelect, searchTitle, searchPlacehol
                     }}
                   >
                     <div className='me-3'>
-                      <Face item={t} size={30} />
+                      <RailAvatar item={t} size={30} />
                     </div>
                     <span className='flex-grow-1 fw-semibold fs-6 text-gray-800'>{t.name}</span>
                     {active && <i className='ki-solid ki-check fs-3 text-primary'></i>}

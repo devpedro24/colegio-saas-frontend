@@ -1,8 +1,5 @@
-// Helpers de autorizacion (gating) en el frontend. Leen el usuario autenticado
-// del AuthContext (Auth.tsx) SIN mutarlo, y exponen utilidades para condicionar
-// navegacion, rutas y UI segun rol / permiso / si es usuario de plataforma.
-
 import {useMemo} from 'react'
+import {useAccountInstitutionContext} from '../../accounts/useAccountInstitution'
 import {useAuth} from './Auth'
 
 /** Superficie de autorizacion derivada del usuario autenticado. */
@@ -23,19 +20,18 @@ export interface Authz {
   hasFeature: (feature: string) => boolean
 }
 
-/**
- * Hook de gating: deriva roles/permisos/plataforma del `currentUser` del
- * AuthContext. No modifica el estado de autenticacion, solo lo lee.
- */
 export function useAuthz(): Authz {
   const {currentUser} = useAuth()
+  const {institution, platformInSchool} = useAccountInstitutionContext()
 
   return useMemo<Authz>(() => {
-    const roles = currentUser?.roles ?? []
+    // /me conserva la cuenta de plataforma. El colegio valida las peticiones
+    // con la sesión del rector creada al iniciar la suplantación.
+    const roles = platformInSchool ? ['rector'] : currentUser?.roles ?? []
     const permissions = currentUser?.permissions ?? []
     const isPlatform = currentUser?.is_platform === true
-    const isSuperadminImpersonating = currentUser?.is_superadmin === true
-    const planFeatures = currentUser?.institution?.plan?.features ?? []
+    const isSuperadminImpersonating = platformInSchool || currentUser?.is_superadmin === true
+    const planFeatures = institution?.plan?.features ?? []
 
     return {
       isPlatform,
@@ -48,5 +44,5 @@ export function useAuthz(): Authz {
       hasPermission: (permission: string) => isSuperadminImpersonating || permissions.includes(permission),
       hasFeature: (feature: string) => planFeatures.includes(feature),
     }
-  }, [currentUser])
+  }, [currentUser, institution, platformInSchool])
 }

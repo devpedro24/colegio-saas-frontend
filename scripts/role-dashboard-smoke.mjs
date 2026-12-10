@@ -184,6 +184,8 @@ export async function runRoleDashboardSmoke({user, fixtures, event, navigate, un
   user.is_platform = true
   user.roles = ['superadmin']
   user.name = 'Pedro Pruebas'
+  const schoolInstitution = {...user.institution, name: 'Sede de prueba'}
+  user.institution = null
   fixtures['/api/plans'] = {data: [{key: 'premium', name: 'Premium', is_active: true}]}
   const reads = apiReads.length
   await navigate('/dashboard', 'Últimos colegios registrados')
@@ -198,15 +200,30 @@ export async function runRoleDashboardSmoke({user, fixtures, event, navigate, un
   assert.ok(!apiReads.slice(reads).includes(enrollment))
   assert.ok(!apiReads.slice(reads).includes(trend))
   assert.equal(await evaluate("!!document.querySelector('#school-dashboard-events')"), false)
+  assert.ok(!apiReads.slice(reads).includes('/api/institution-context'))
+  const headerMenu = '#kt_app_header_menu'
+  const mobileMenu = '#kt_app_sidebar_menu'
+  const menuPaths = menu => evaluate(`[...document.querySelectorAll('${menu} [data-kt-nav]')].map(link => link.getAttribute('data-kt-nav'))`)
+  assert.ok((await menuPaths(headerMenu)).includes('/configuracion/planes'))
   await screenshot('dashboard-plataforma')
   fixtures['/api/platform/impersonar/estado'] = {data: {colegio: {name: 'Sede de prueba', slug: 'sede-prueba', channel_token: 's'.repeat(24)}}}
   fixtures[notices] = {data: [{url_token: notice.url_token, titulo: 'Circular de la sede', resumen: 'Horario de secretaría.'}]}
   fixtures[pending] = {data: [{tipo: 'asignar_grupo', cantidad: 1}]}
-  fixtures['/api/institution-context'] = {data: user.institution}
+  fixtures['/api/institution-context'] = {data: schoolInstitution}
   fixtures[trend] = {data: {ambito: 'colegio', hoy: '2026-11-25', semanas: [current, week(16)]}}
   fixtures[enrollment] = {data: {...emptyEnrollment, total: 1, pendientes_grupo: 1}}
   user.permissions = []
   await navigate('/dashboard', 'Circular de la sede')
+  for (const menu of [headerMenu, mobileMenu]) {
+    const paths = await menuPaths(menu)
+    for (const path of ['/academico/anos-lectivos', '/admisiones/solicitudes', '/evaluacion/catalogo',
+      '/evaluacion/aula', '/academico/asistencia', '/comunicacion/eventos', '/usuarios', '/usuarios/roles-permisos']) {
+      assert.ok(paths.includes(path), `${menu} includes ${path} for support in the school`)
+    }
+    for (const path of ['/configuracion/planes', '/academico/preinformes']) {
+      assert.ok(!paths.includes(path), `${menu} omits ${path} in this school context`)
+    }
+  }
   await until(noticeCard + "?.innerText.includes('Horario de secretaría.')")
   await until("!!" + trendCard + "?.querySelector('canvas')")
   assert.equal(await evaluate("!!" + trendCard + "?.querySelector('[data-change]')"), false)
@@ -214,6 +231,24 @@ export async function runRoleDashboardSmoke({user, fixtures, event, navigate, un
   await until("!!" + taskCard + "?.querySelector('a[href*=aprobada]')")
   await evaluate(taskCard + ".querySelector('a[href*=aprobada]').click()")
   await until("location.pathname === '/admisiones/solicitudes' && document.querySelector('#filter-state')?.value === 'aprobada'")
+
+  fixtures['/api/aula/catalogo'].data.anos = []
+  await navigate('/evaluacion/aula', 'Materiales, tareas y evaluaciones de tus asignaturas.')
+  assert.equal(await evaluate('location.pathname'), '/evaluacion/aula')
+  fixtures['/api/school-rbac/roles'] = {data: [], roles: [{key: 'rector', label: 'Rector', custom: false, locked_by_plan: false}]}
+  await evaluate(`document.querySelector('${headerMenu} [data-kt-nav="/usuarios/roles-permisos"]').click()`)
+  await until("location.pathname === '/usuarios/roles-permisos' && !!document.querySelector('.rbac-management .rbac-tabs')")
+  assert.ok(apiReads.includes('/api/school-rbac/roles'))
+  fixtures['/api/platform/impersonar/estado'] = {data: {colegio: {name: 'Colegio estándar', slug: 'colegio-estandar', channel_token: 'e'.repeat(24)}}}
+  fixtures['/api/institution-context'] = {data: {name: 'Colegio estándar', plan: {features: ['nucleo', 'academico']}}}
+  await navigate('/dashboard', 'Colegio estándar')
+  await until(`!!document.querySelector('${headerMenu} [data-kt-nav="/evaluacion/catalogo"]')`)
+  for (const menu of [headerMenu, mobileMenu]) {
+    const paths = await menuPaths(menu)
+    assert.ok(paths.includes('/evaluacion/catalogo'))
+    assert.ok(!paths.includes('/evaluacion/aula'))
+    assert.ok(!paths.includes('/academico/asistencia'))
+  }
   assert.deepEqual(errors, [])
   console.log('PASS: school and platform dashboards, scoped modules, event detail, mobile layout and empty calendar.')
 }

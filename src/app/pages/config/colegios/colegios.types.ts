@@ -27,8 +27,15 @@ export interface Colegio {
   plan: ColegioPlan
   status: ColegioStatus
   membership_status: MembershipStatus
+  billing_date: string | null
+  next_billing_date: string | null
   subdomain: string
   created_at: string | null
+}
+
+export interface UpdateMembershipInput {
+  status?: MembershipStatus
+  billing_date?: string | null
 }
 
 /** Body de POST /colegios (store). */

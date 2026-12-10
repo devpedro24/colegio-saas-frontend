@@ -1,5 +1,7 @@
 import {useEffect} from 'react'
+import {FormattedMessage} from 'react-intl'
 import {Outlet, useLocation} from 'react-router-dom'
+import {useAccountInstitutionContext} from '@/app/modules/accounts/useAccountInstitution'
 import {HeaderWrapper, UpgradePlanModal} from './components/header'
 import {ScrollTop} from './components/scroll-top'
 import {FooterWrapper} from './components/footer'
@@ -10,12 +12,18 @@ import {ImpersonationBanner} from '../../app/modules/impersonation/Impersonation
 
 const MasterLayout = () => {
   const location = useLocation()
+  const {isLoading: loadingInstitution} = useAccountInstitutionContext()
   useEffect(() => {
     reInitMenu()
   }, [location.key])
 
+  // Las rutas del colegio requieren las capacidades del plan al recargar un enlace directo.
+  const outlet = loadingInstitution ? (
+    <p className='text-muted p-5' role='status'><FormattedMessage id='common.pleaseWait' /></p>
+  ) : <Outlet />
+
   if (/^\/academico\/boletines\/plantillas\/?$/.test(location.pathname)) {
-    return <PageDataProvider><Outlet /><UpgradePlanModal /></PageDataProvider>
+    return <PageDataProvider>{outlet}<UpgradePlanModal /></PageDataProvider>
   }
 
   return (
@@ -37,7 +45,7 @@ const MasterLayout = () => {
                 <ImpersonationBanner />
                 {/* begin::Content wrapper */}
                 <div className='d-flex flex-column flex-column-fluid flex-grow-1'>
-                  <Outlet />
+                  {outlet}
                 </div>
                 {/* end::Content wrapper */}
                 <FooterWrapper />

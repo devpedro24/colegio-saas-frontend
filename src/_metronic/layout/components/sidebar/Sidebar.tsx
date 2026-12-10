@@ -3,8 +3,9 @@ import {useIntl} from 'react-intl'
 import {Link, useLocation} from 'react-router-dom'
 import {ILayout, useLayout} from '../../core'
 import {reInitMenu, withBase} from '../../../helpers'
-import {getHeaderMenuHtml} from '../header/_HeaderMenuContent'
-import {MobileTeamSelector, RailItem} from './MobileTeamSelector'
+import {getAuthorizedHeaderMenuHtml} from '../header/_HeaderMenuContent'
+import {MobileTeamSelector} from './MobileTeamSelector'
+import type {RailItem} from './RailAvatar'
 import {DesktopTeamRail} from './DesktopTeamRail'
 import {useAuth} from '../../../../app/modules/auth'
 import {useAuthz} from '../../../../app/modules/auth/core/authz'
@@ -19,6 +20,7 @@ import {canManageSchoolSubscription} from '@/app/modules/accounts/accountAccess'
 
 // id sintético de la carita FIJA "Plataforma" (modo superadmin, sin colegio activo).
 const PLATFORM_ID = '__platform__'
+const NEW_SCHOOL_PATH = '/configuracion/colegios?crear=1'
 
 /**
  * Wiring del rail para el SUPERADMIN: carita fija "Plataforma" + colegios reales (MRU).
@@ -47,6 +49,7 @@ function usePlatformTeams() {
       id: c.slug,
       name: c.name,
       initial: c.name.charAt(0).toUpperCase(),
+      logoUrl: `/api/colegios/${encodeURIComponent(c.slug)}/logo`,
     }))
     return [platform, ...schools]
   }, [colegios, intl])
@@ -178,19 +181,22 @@ const Sidebar = () => {
   const {config} = useLayout()
   const intl = useIntl()
   const {currentUser} = useAuth()
-  const {hasPermission, hasRole, hasFeature} = useAuthz()
+  const auth = useAuthz()
+  const {hasPermission, isPlatform} = auth
   const {activeColegio} = useImpersonation()
-  const isPlatform = currentUser?.is_platform === true
-  const isTenantUser = !!currentUser && currentUser.is_platform !== true
+  const platformMode = isPlatform && !activeColegio
+  const menuHtml = withBase(getAuthorizedHeaderMenuHtml(intl, auth, {
+    isTenantUser: !!currentUser && !isPlatform,
+    activeColegio: !!activeColegio,
+  }))
   const {data: sedesForRail, isLoading: sedesLoading} = useSedes(!!currentUser &&
     (isPlatform ? !!activeColegio : hasPermission('academico.estructura.gestionar')))
-  const canManageUsers = hasPermission('usuarios.gestionar') || hasPermission('estudiantes.egreso.gestionar') || hasPermission('estudiantes.reincorporacion.autorizar')
 
   // La rail desktop solo se muestra si hay sedes adicionales navegables (no
   // principal) o si se está en modo plataforma pura (siempre tiene colegios).
   // Mientras cargan las sedes no ocultamos para evitar flicker.
   const sedesAdicionales = (sedesForRail?.data ?? []).filter((s) => !!s.tenant_id && s.tenant_domain).length
-  const showDesktopBlock = (isPlatform && !activeColegio) || sedesAdicionales > 0
+  const showDesktopBlock = platformMode || sedesAdicionales > 0
   const showSidebar = showDesktopBlock || sedesLoading
 
   useEffect(() => {
@@ -208,11 +214,10 @@ const Sidebar = () => {
     reInitMenu()
   }, [config, showSidebar])
 
-  // Re-inicializa el menú móvil cuando cambia el MODO (plataforma <-> colegio), porque el HTML
-  // inyectado (secciones visibles) cambia y KTMenu debe recablearse sobre el nuevo árbol.
+  // Actualiza KTMenu cuando cambian las opciones disponibles.
   useEffect(() => {
     reInitMenu()
-  }, [activeColegio, isPlatform, isTenantUser])
+  }, [menuHtml])
 
   useEffect(() => {
     const selectCurrent = () => {
@@ -224,7 +229,7 @@ const Sidebar = () => {
     const toggle = document.getElementById('kt_app_sidebar_mobile_toggle')
     toggle?.addEventListener('click', selectCurrent)
     return () => toggle?.removeEventListener('click', selectCurrent)
-  }, [pathname, intl, activeColegio, currentUser])
+  }, [pathname, menuHtml])
 
   if (!config.app?.sidebar?.display) {
     return null
@@ -255,24 +260,21 @@ const Sidebar = () => {
       >
         {/* ===================== DESKTOP: rail de caritas (70px) ===================== */}
         {showDesktopBlock && (
-          <div className='app-navbar flex-column flex-center py-4 d-none d-lg-flex'>
+          <div className='app-navbar flex-column align-items-center py-4 d-none d-lg-flex'>
             {/* Superadmin: Plataforma + colegios reales (MRU). Resto: sedes del colegio. */}
-            {(isPlatform && !activeColegio) ? <PlatformDesktopRail /> : <SedeDesktopRail />}
+            {platformMode ? <PlatformDesktopRail /> : <SedeDesktopRail />}
 
-            {/* begin::Separator */}
-            <div className='separator mb-4 border-gray-300 mx-5'></div>
-            {/* end::Separator */}
-
-            {/* begin::Navbar item */}
-            <div className='app-navbar-item flex-center'>
+            {platformMode && <>
+              <div className='separator w-30px mb-4 border-gray-300' />
               <Link
-                to='/account/overview'
-                className='btn btn-icon btn-color-gray-600 bg-gray-200 btn-active-primary w-40px h-40px btn-accent'
+                to={NEW_SCHOOL_PATH}
+                aria-label={intl.formatMessage({id: 'colegios.new'})}
+                title={intl.formatMessage({id: 'colegios.new'})}
+                className='btn btn-icon btn-color-gray-600 bg-gray-200 btn-active-primary w-40px h-40px mx-auto flex-shrink-0'
               >
-                <i className='ki-duotone ki-plus fs-1'></i>
+                <i className='ki-duotone ki-plus fs-1' aria-hidden='true' />
               </Link>
-            </div>
-            {/* end::Navbar item */}
+            </>}
           </div>
         )}
         {/* ===================== end DESKTOP rail ===================== */}
@@ -280,7 +282,12 @@ const Sidebar = () => {
         {/* ===================== MOVIL: selector Thunder + menu Apps ===================== */}
         <div className='d-flex d-lg-none flex-column w-100 p-4'>
           {/* Selector de caritas */}
-          {(isPlatform && !activeColegio) ? <PlatformMobileSelector /> : sedesAdicionales > 0 ? <SedeMobileSelector /> : null}
+          {platformMode ? <PlatformMobileSelector /> : sedesAdicionales > 0 ? <SedeMobileSelector /> : null}
+          {platformMode && <Link to={NEW_SCHOOL_PATH} className='btn btn-sm btn-light-primary w-100'
+            onClick={() => DrawerComponent.getInstance('kt_app_sidebar')?.hide()}>
+            <i className='ki-outline ki-plus fs-4' aria-hidden='true' />
+            {intl.formatMessage({id: 'colegios.new'})}
+          </Link>}
 
           <div className='separator my-4'></div>
 
@@ -290,34 +297,7 @@ const Sidebar = () => {
             ref={menuRef}
             className='menu menu-column menu-rounded menu-sub-indention menu-active-bg menu-state-primary menu-title-gray-800 menu-icon-gray-500 menu-arrow-gray-500 menu-bullet-gray-500 fw-semibold'
             data-kt-menu='true'
-            dangerouslySetInnerHTML={{
-              __html: withBase(
-                getHeaderMenuHtml(intl, {
-                  isPlatform,
-                  isTenantUser,
-                  activeColegio: !!activeColegio,
-                  canManageUsers,
-                  canManageRbac: !isPlatform && hasRole('rector') && hasPermission('usuarios.ajustar_permisos'),
-                  canViewPreinformes: hasFeature('preinformes') && (hasPermission('academico.preinformes.ver') || hasPermission('academico.preinformes.gestionar')),
-                  canViewIndicators: hasPermission('indicadores.base.gestionar') || hasPermission('indicadores.grupo.ver'),
-                  canManageYears: hasPermission('academico.anos.gestionar'),
-                  canManageStructure: hasPermission('academico.estructura.gestionar'),
-                  canManageStudyPlan: hasPermission('academico.plan_estudios.gestionar'),
-                  canConfigureAcademics: hasPermission('academico.configurar'),
-                  canViewGradebook: hasPermission('notas.ver_consolidado_todos') || hasPermission('notas.editar_no_dicta') || hasPermission('notas.registrar_materia_asignada'),
-                  canViewBulletins: hasPermission('boletines.grupo.ver') || hasPermission('boletines.emisiones.ver') || hasPermission('notas.ver_propias'),
-                  canViewPayments: hasFeature('pagos_pension') && hasPermission('pagos.ver'),
-                  canViewFinancialReports: hasFeature('reportes_financieros') && hasPermission('reportes.financieros'),
-                  canManageIntake: ['ingreso.ver', 'ingreso.configurar', 'ingreso.revisar', 'ingreso.decidir', 'ingreso.asignar'].some(hasPermission),
-                  canManageEnrollments: hasPermission('academico.matriculas.gestionar'),
-                  canViewAula: hasFeature('aula') && (hasPermission('aula.ver_todas') || hasPermission('aula.ver_asignadas') || hasPermission('aula.ver_propias')),
-                  canViewAttendance: hasPermission('asistencia.registrar_clases') || hasPermission('asistencia.justificar_propia') ||
-                    hasPermission('asistencia.correccion.aprobar') || hasPermission('asistencia.correccion.solicitar') ||
-                    (hasPermission('asistencia.consultar_grupo') &&
-                      (hasRole('rector') || hasRole('coord_academico') || hasRole('coord_combinado') || isPlatform)),
-                })
-              ),
-            }}
+            dangerouslySetInnerHTML={{__html: menuHtml}}
           />
         </div>
         {/* ===================== end MOVIL ===================== */}

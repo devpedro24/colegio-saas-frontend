@@ -3,16 +3,14 @@ import {useIntl} from 'react-intl'
 import clsx from 'clsx'
 import {Link} from 'react-router-dom'
 import {Modal} from 'bootstrap'
-import {KTIcon, reInitMenu} from '../../../helpers'
+import {KTIcon, reInitMenu, toAbsoluteUrl} from '../../../helpers'
 import {LayoutSetup, useLayout} from '../../core'
 import {Header} from './Header'
 import {Navbar} from './Navbar'
-import {useInstitutionBranding} from '@/app/modules/onboarding/onboarding.api'
 
 export function HeaderWrapper() {
   const {config, classes} = useLayout()
   const intl = useIntl()
-  const branding = useInstitutionBranding()
   if (config.app?.header?.default?.container === 'fluid') {
     LayoutSetup.classes.headerContainer.push('container-fluid')
   } else {
@@ -90,8 +88,8 @@ export function HeaderWrapper() {
         <div className='d-flex align-items-center flex-grow-1 flex-lg-grow-0 me-1 me-lg-0'>
           <Link to='/dashboard' className='d-flex align-items-center' aria-label='Ir al inicio'>
             <img
-              src={branding.data?.logo_url ?? '/media/logo-colegio-transparent.png'}
-              alt='Logo del colegio'
+              src={toAbsoluteUrl('girgit-favicon.svg')}
+              alt='GirGit Software'
               className='h-55px w-auto'
               style={{minWidth: 55, maxWidth: 'min(165px, 25vw)', objectFit: 'contain'}}
             />

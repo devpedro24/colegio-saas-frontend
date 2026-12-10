@@ -10,10 +10,10 @@ import type {
   ColegioSedeInput,
   CreateColegioInput,
   CreateColegioResponse,
-  MembershipStatus,
   RectorPasswordInfo,
   ResetPasswordResponse,
   UpdateColegioInput,
+  UpdateMembershipInput,
 } from './colegios.types'
 
 /** Clave de cache de la lista de colegios. */
@@ -37,11 +37,11 @@ export function usePagedColegios(page: number, perPage: number) {
   })
 }
 
-export function useUpdateMembershipStatus() {
+export function useUpdateMembership() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({slug, status}: {slug: string; status: MembershipStatus}) =>
-      api.patch<{colegio: Colegio}>(`/colegios/${encodeURIComponent(slug)}/membership-status`, {status}),
+    mutationFn: ({slug, input}: {slug: string; input: UpdateMembershipInput}) =>
+      api.patch<{colegio: Colegio}>(`/colegios/${encodeURIComponent(slug)}/membership-status`, input),
     onSuccess: () => queryClient.invalidateQueries({queryKey: COLEGIOS_KEY}),
   })
 }
