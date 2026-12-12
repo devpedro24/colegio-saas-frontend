@@ -1,6 +1,6 @@
 /** Shared dependency map for remote broadcasts and successful local writes. */
 export type RealtimeScope = 'tenant' | 'platform'
-const platformRoots = new Set(['colegios', 'plans', 'rbac-catalog', 'audit', 'audit-tenants', 'school-mail-requests'])
+const platformRoots = new Set(['colegios', 'plans', 'rbac-catalog', 'audit', 'audit-tenants', 'school-mail-requests', 'platform-demo-requests'])
 const academic = ['anos-lectivos', 'estructura', 'plan-estudios', 'horarios', 'asistencias', 'siee', 'preinformes', 'config', 'evaluacion', 'boletines', 'aula', 'eventos-catalogo', 'eventos', 'evento', 'onboarding']
 const dependencies: Record<string, string[]> = {
   academic,
@@ -19,6 +19,7 @@ const dependencies: Record<string, string[]> = {
   'enrollment-intake': ['ingreso', 'matriculas', 'evaluacion', 'boletines', 'asistencias'],
   'school-mail': ['school-mail', 'ingreso'],
   'school-mail-requests': ['school-mail-requests', 'school-mail'],
+  'demo-requests': ['platform-demo-requests'],
   'aula-grade': ['aula', 'evaluacion', 'eventos'],
   'aula-content': [],
   'aula-progress': [],
@@ -37,7 +38,7 @@ const dependencies: Record<string, string[]> = {
 
 export function shouldRefreshQuery(key: readonly unknown[], resources: readonly string[], scope: RealtimeScope): boolean {
   const root = String(key[0])
-  if (root === 'platform-dashboard') return scope === 'platform' && resources.some(r => ['all', 'access', 'schools', 'plans'].includes(r))
+  if (root === 'platform-dashboard') return scope === 'platform' && resources.some(r => ['all', 'access', 'schools', 'plans', 'demo-requests'].includes(r))
   if (root === 'school-dashboard') return resources.some(r => scope === 'platform'
     ? ['plans', 'rbac', 'access', 'schools'].includes(r)
     : ['all', 'access', 'plans', 'rbac', 'users', 'academic', 'structure', 'curriculum', 'schedule',
@@ -71,6 +72,7 @@ export function refreshesIdentity(resources: readonly string[]): boolean {
 
 export function resourceForPath(path: string): string {
   const [root, section] = path.split('?')[0].split('/').filter(Boolean)
+  if (root === 'platform' && section === 'solicitudes-demo') return 'demo-requests'
   if (root === 'evaluacion' && ['planillas', 'componentes', 'actividades', 'recuperaciones', 'areas', 'anuales'].includes(section)) return 'grades'
   if (root === 'boletines') return ({emisiones: 'bulletin-issues', observaciones: 'bulletin-observations', plantillas: 'bulletin-templates'} as Record<string, string>)[section] ?? 'bulletins'
   if (/^\/?(?:platform\/correo-solicitudes|correo-institucional\/solicitudes)(?:\/|$|\?)/.test(path)) return 'school-mail-requests'

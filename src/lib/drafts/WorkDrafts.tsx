@@ -41,6 +41,7 @@ function DraftSession({identity, endpoint, children}: {identity: string; endpoin
 function RememberWorkRoute() {
   const store = useDraftStore(); const location = useLocation()
   const routeToken = useRef(newDraftToken())
+  const recordedPath = useRef<string | undefined>(undefined)
   const [activation, setActivation] = useState(0)
   useEffect(() => {
     const active = () => {if (document.visibilityState === 'visible') setActivation(value => value + 1)}
@@ -49,11 +50,14 @@ function RememberWorkRoute() {
   }, [])
   const path = safeDraftPath(location.pathname + location.search)
   useEffect(() => {
-    if (!store?.key || !path || path === '/mis-borradores' || document.visibilityState !== 'visible') return
+    if (!store?.key || !path || path === '/mis-borradores' || path === recordedPath.current
+      || document.visibilityState !== 'visible') return
     const timer = setTimeout(() => {
+      if (document.visibilityState !== 'visible') return
       if (store.records.get(routeToken.current)?.discarded) routeToken.current = newDraftToken()
       // A route is encrypted like any other draft; it contains no credentials.
       store.write(routeToken.current, {schema: 1, context: '$route', title: '', path, base: '', value: null})
+      recordedPath.current = path
     }, 500)
     return () => clearTimeout(timer)
   }, [store, store?.ready, path, activation])

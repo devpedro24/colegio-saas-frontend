@@ -5,7 +5,7 @@
  * La sesión se envía en cookies HttpOnly del mismo origen y los errores se
  * normalizan en una `ApiError`.
  *
- * Suplantación (superadmin administrando un colegio desde localhost, SIN subdominio):
+ * Suplantación (superadmin administrando un colegio desde el subdominio de plataforma):
  * la cookie de suplantación se aplica en el servidor a rutas del colegio y la
  * cookie de plataforma a rutas centrales. El navegador nunca lee esas cookies.
  */

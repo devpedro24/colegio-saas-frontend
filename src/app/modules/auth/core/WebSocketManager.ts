@@ -2,7 +2,7 @@ import {useEffect} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import {useAuth} from './Auth'
 import {getCurrentUser} from './_requests'
-import {ApiError, discardPendingReads} from '@/lib/api/client'
+import {api, ApiError, discardPendingReads} from '@/lib/api/client'
 import {trackQueryReads} from '@/lib/api/academic-cache'
 import {isOwnChange, onLocalChange, refreshesIdentity, shouldRefreshQuery, type RealtimeScope} from '@/lib/realtime'
 import {clearImpersonation, useImpersonation} from '../../impersonation/impersonation.store'
@@ -136,6 +136,34 @@ export function WebSocketManager() {
     document.addEventListener('visibilitychange', recover)
     document.addEventListener('visibilitychange', resumeDeferred)
     window.addEventListener('online', recover)
+    const knownRevisions = new Map<RealtimeScope, string | null>()
+    let checkingRevisions = false
+    const pollSharedDevelopment = async () => {
+      if (disposed || checkingRevisions || document.visibilityState !== 'visible' || !navigator.onLine) return
+      const scopes: RealtimeScope[] = platform ? (tenantChannel ? ['platform', 'tenant'] : ['platform']) : ['tenant']
+      checkingRevisions = true
+      try {
+        await Promise.allSettled(scopes.map(async scope => {
+          const path = scope === 'platform' ? '/platform/desarrollo/revision' : '/desarrollo/revision'
+          const {revision} = await api.get<{revision: string | null}>(path)
+          if (disposed) return
+          const previous = knownRevisions.get(scope)
+          knownRevisions.set(scope, revision)
+          if (previous !== undefined && previous !== revision) {
+            discardPendingReads()
+            scheduleRemote(scope, ['all'])
+          }
+        }))
+      } finally {
+        checkingRevisions = false
+      }
+    }
+    const sharedTimer = import.meta.env.VITE_GIRGIT_SHARED_DEVELOPMENT === 'true'
+      ? setInterval(pollSharedDevelopment, 15_000) : undefined
+    if (sharedTimer !== undefined) {
+      void pollSharedDevelopment()
+      document.addEventListener('visibilitychange', pollSharedDevelopment)
+    }
     // Load the transport only for an authenticated session, once across page changes.
     void import('@/lib/echo').then(({initializeEcho, disconnectEcho}) => {
       if (disposed) return
@@ -177,6 +205,10 @@ export function WebSocketManager() {
       if (timer) clearTimeout(timer)
       if (remoteTimer) clearTimeout(remoteTimer)
       clearInterval(recoveryTimer)
+      if (sharedTimer !== undefined) {
+        clearInterval(sharedTimer)
+        document.removeEventListener('visibilitychange', pollSharedDevelopment)
+      }
       document.removeEventListener('visibilitychange', recover)
       document.removeEventListener('visibilitychange', resumeDeferred)
       window.removeEventListener('online', recover)
