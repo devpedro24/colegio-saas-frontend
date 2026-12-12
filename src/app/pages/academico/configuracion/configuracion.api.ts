@@ -4,6 +4,7 @@
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/lib/api/client'
+import {useAuth} from '@/app/modules/auth'
 import type {
   DatosInstitucionales,
   DatosInstitucionalesInput,
@@ -40,12 +41,21 @@ export function useGuardarZonaHorariaInstitucional() {
 
 /** GET /config/datos-institucionales — datos institucionales del colegio. */
 export function useDatosInstitucionales(enabled = true) {
+  const {currentUser} = useAuth()
   return useQuery({
-    queryKey: DATOS_INSTITUCIONALES_KEY,
+    queryKey: [...DATOS_INSTITUCIONALES_KEY, currentUser?.tenant_channel, currentUser?.id],
     enabled,
     queryFn: () =>
       api
-        .get<{data: DatosInstitucionales}>('/config/datos-institucionales'),
+        .get<{data: DatosInstitucionales; directorio_publico: boolean | null}>('/config/datos-institucionales'),
+  })
+}
+
+export function useGuardarDirectorioPublico() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (visible: boolean) => api.put('/config/directorio-publico', {visible}),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: DATOS_INSTITUCIONALES_KEY}),
   })
 }
 

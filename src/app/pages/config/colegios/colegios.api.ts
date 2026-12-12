@@ -4,6 +4,8 @@
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/lib/api/client'
+import {useDebounce} from '@/_metronic/helpers/crud-helper/helpers'
+import type {Department} from '../../admisiones/EnrollmentAddress'
 import type {
   Colegio,
   ColegioSede,
@@ -17,6 +19,24 @@ import type {
 
 /** Clave de cache de la lista de colegios. */
 export const COLEGIOS_KEY = ['colegios'] as const
+
+export function useSchoolGeography(enabled: boolean) {
+  return useQuery({queryKey: ['platform', 'school-geography'], enabled, staleTime: Infinity,
+    queryFn: () => api.get<{data: Department[]}>('/platform/colegios/geografia')})
+}
+
+export function useSubdomainAvailability(options: string[], enabled: boolean) {
+  const params = new URLSearchParams()
+  for (const slug of new Set(options.filter(Boolean))) params.append('opciones[]', slug)
+  const query = params.toString()
+  const debounced = useDebounce(query, 350)
+  const current = Boolean(query) && debounced === query
+  const result = useQuery({
+    queryKey: ['platform', 'school-subdomains', debounced], enabled: enabled && current,
+    queryFn: () => api.get<{ocupados: string[]}>('/platform/colegios/subdominios?' + debounced),
+  })
+  return {occupied: current ? result.data?.ocupados : undefined, refresh: result.refetch}
+}
 
 /** GET /colegios — lista todos los colegios (tenants) de la plataforma. */
 export function useColegios() {

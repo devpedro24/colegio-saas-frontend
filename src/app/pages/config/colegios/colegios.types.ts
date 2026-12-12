@@ -5,6 +5,12 @@ import type {SubscriptionInput, SubscriptionQuote} from '../planes/planes.types'
 /** Clave del plan del colegio (planes de la BD central). Dinamica. */
 export type ColegioPlan = string
 
+export interface SchoolLocation {
+  departamento?: string | null
+  municipio?: string | null
+  referencia_publica?: string | null
+}
+
 /**
  * Estado del colegio (maquina de estados del tenant). El backend solo alterna
  * active/suspended desde el panel, pero un tenant puede estar provisioning/
@@ -17,7 +23,7 @@ export type ColegioStatus = 'active' | 'configuring' | 'provisioning' | 'suspend
  * Ojo: el backend NO incluye datos del rector en este objeto (el rector se
  * gestiona aparte, via reset de contrasena).
  */
-export interface Colegio {
+export interface Colegio extends SchoolLocation {
   subscription?: SubscriptionInput & {quote?: SubscriptionQuote}
   name: string
   slug: string
@@ -30,7 +36,7 @@ export interface Colegio {
 }
 
 /** Body de POST /colegios (store). */
-export interface CreateColegioInput {
+export interface CreateColegioInput extends SchoolLocation {
   subscription?: SubscriptionInput
   name: string
   slug: string
@@ -49,7 +55,7 @@ export interface CreateColegioResponse {
 }
 
 /** Body de PUT /colegios/{slug} (update). */
-export interface UpdateColegioInput {
+export interface UpdateColegioInput extends SchoolLocation {
   subscription?: SubscriptionInput
   name: string
   slug: string

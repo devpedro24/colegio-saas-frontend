@@ -1,3 +1,4 @@
+import {hosts} from '@/lib/subdomain'
 import '../../planes/commercial.scss'
 import SubscriptionConfigurator from '../../planes/components/SubscriptionConfigurator'
 import type {SubscriptionInput} from '../../planes/planes.types'
@@ -8,8 +9,9 @@ import {Modal} from 'react-bootstrap'
 import {useIntl} from 'react-intl'
 import {ApiError} from '@/lib/api/client'
 import {useToast} from '@/lib/ui/toast'
-import {useUpdateColegio} from '../colegios.api'
-import {Colegio} from '../colegios.types'
+import {useSchoolGeography, useUpdateColegio} from '../colegios.api'
+import type {Colegio, SchoolLocation} from '../colegios.types'
+import {SchoolLocationFields} from './SchoolLocationFields'
 import {usePlanes} from '../../planes/planes.api'
 
 const modalsRoot = document.getElementById('root-modals') || document.body
@@ -18,15 +20,6 @@ type Props = {
   show: boolean
   colegio: Colegio | null
   onClose: () => void
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
 }
 
 // Formulario interno: se remonta (via key) por colegio, asi el estado arranca
@@ -48,7 +41,10 @@ const EditForm: FC<{colegio: Colegio; onClose: () => void}> = ({colegio, onClose
       ? [{key: colegio.plan, name: colegio.plan}, ...activePlans]
       : activePlans
   const [name, setName] = useState(colegio.name)
-  const [slug, setSlug] = useState(colegio.slug)
+  const geography = useSchoolGeography(true)
+  const [location, setLocation] = useState<SchoolLocation>({
+    departamento: colegio.departamento, municipio: colegio.municipio, referencia_publica: colegio.referencia_publica,
+  })
   const [legalName, setLegalName] = useState(colegio.legal_name ?? '')
   const [nit, setNit] = useState(colegio.nit ?? '')
   const [plan, setPlan] = useState(colegio.subscription?.customized ? 'personalizado' : colegio.plan)
@@ -65,7 +61,8 @@ const EditForm: FC<{colegio: Colegio; onClose: () => void}> = ({colegio, onClose
         slug: colegio.slug,
         input: {
           name,
-          slug,
+          slug: colegio.slug,
+          ...location,
           legal_name: legalName.trim() || null,
           nit: nit.trim() || null,
           plan: plan === 'personalizado' ? 'estandar' : plan,
@@ -100,22 +97,22 @@ const EditForm: FC<{colegio: Colegio; onClose: () => void}> = ({colegio, onClose
             className={`form-control form-control-solid ${fe('name') ? 'is-invalid' : ''}`}
             placeholder={t('colegios.field.namePh')}
             value={name}
-            onChange={(e) => { setName(e.target.value); setSlug(slugify(e.target.value)) }}
+            onChange={(e) => setName(e.target.value)}
           />
           {fe('name') && <div className='invalid-feedback'>{fe('name')}</div>}
         </div>
 
-        {/* Subdominio (solo lectura: se auto-llena desde el nombre) */}
+        <SchoolLocationFields departments={geography.data?.data ?? []} value={location} onChange={setLocation} fieldError={fe} />
         <div className='fv-row mb-7'>
           <label className='required fs-6 fw-semibold mb-2'>{t('common.subdomain')}</label>
           <div className='input-group'>
             <input
               type='text'
               className='form-control form-control-solid'
-              value={slug}
+              value={colegio.slug}
               readOnly
             />
-            <span className='input-group-text'>.localhost</span>
+            <span className='input-group-text'>.{hosts.publicHost}</span>
           </div>
         </div>
 

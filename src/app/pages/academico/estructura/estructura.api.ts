@@ -4,6 +4,7 @@
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {api} from '@/lib/api/client'
+import {campusHostUrl, hosts} from '@/lib/subdomain'
 import {completeAcademicPage} from '@/lib/api/academic-cache'
 import {useAcademicYear} from '../academic-year-context'
 import {fromOpaqueAcademic, opaqueParams, toOpaqueAcademic} from '../shared/opaqueAcademic'
@@ -51,16 +52,10 @@ const annualUrl = (path: string, yearId: string, key?: string, value?: string | 
   return `${path}?${opaqueParams(params)}`
 }
 
-/**
- * URL de una sede adicional: su tenant vive en `https://{tenant_domain}.{base}` donde
- * `base` es el hostname actual menos el primer segmento. Desde el colegio
- * (colegio-rbac.localhost) â†’ base = localhost; desde una sede (norte.colegio-rbac.localhost)
- * â†’ base = colegio-rbac.localhost.
- */
+// El backend entrega el dominio de la sede. Los slugs simples usan el dominio base configurado.
 export function sedeSubdomainUrl(tenantDomain: string): string {
-  const suffix = window.location.port ? `:${window.location.port}` : ''
-  const domain = tenantDomain.includes('.') ? tenantDomain : `${tenantDomain}.${window.location.hostname.split('.').slice(1).join('.') || window.location.hostname}`
-  return `${window.location.protocol}//${domain}${suffix}`
+  const domain = tenantDomain.includes('.') ? tenantDomain : `${tenantDomain}.${hosts.publicHost}`
+  return campusHostUrl(domain)
 }
 
 // ---- Sedes ----

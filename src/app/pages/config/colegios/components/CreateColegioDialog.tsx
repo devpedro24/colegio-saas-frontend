@@ -1,3 +1,4 @@
+import {hosts} from '@/lib/subdomain'
 import '../../planes/commercial.scss'
 import SubscriptionConfigurator from '../../planes/components/SubscriptionConfigurator'
 import type {SubscriptionInput} from '../../planes/planes.types'
@@ -7,8 +8,9 @@ import {Modal} from 'react-bootstrap'
 import {useIntl} from 'react-intl'
 import {ApiError} from '@/lib/api/client'
 import {useToast} from '@/lib/ui/toast'
-import {useCreateColegio} from '../colegios.api'
-import {CreateColegioResponse} from '../colegios.types'
+import {useCreateColegio, useSchoolGeography, useSubdomainAvailability} from '../colegios.api'
+import type {CreateColegioResponse, SchoolLocation} from '../colegios.types'
+import {SchoolLocationFields} from './SchoolLocationFields'
 import {usePlanes} from '../../planes/planes.api'
 
 // Los modales se montan en #root-modals (fallback a body). Portal => quedan fuera del
@@ -22,8 +24,6 @@ type Props = {
 
 interface FormState {
   name: string
-  slug: string
-  slugTouched: boolean
   legal_name: string
   nit: string
   rector_name: string
@@ -33,8 +33,6 @@ interface FormState {
 
 const EMPTY: FormState = {
   name: '',
-  slug: '',
-  slugTouched: false,
   legal_name: '',
   nit: '',
   rector_name: '',
@@ -47,9 +45,15 @@ function slugify(text: string): string {
   return text
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+/, '')
+}
+
+function withLocation(base: string, suffix: string) {
+  const ending = slugify(suffix).slice(0, 50).replace(/-+$/, '')
+  if (!base || !ending) return ''
+  return base.slice(0, 62 - ending.length).replace(/-+$/, '') + '-' + ending
 }
 
 // Modal "Nuevo colegio". Submit real: POST /colegios -> muestra la contrasena
@@ -64,6 +68,23 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
   const {data: planesData} = usePlanes()
   const planOptions = (planesData?.data ?? []).filter((p) => p.is_active)
   const [form, setForm] = useState<FormState>(EMPTY)
+  const [location, setLocation] = useState<SchoolLocation>({})
+  const [mode, setMode] = useState<'name' | 'city' | 'department' | 'both' | 'custom'>('name')
+  const [custom, setCustom] = useState('')
+  const geography = useSchoolGeography(show)
+  const departments = geography.data?.data ?? []
+  const department = departments.find(d => d.codigo === location.departamento)
+  const city = department?.municipios.find(m => m.codigo === location.municipio)
+  const base = slugify(form.name).slice(0, 63).replace(/-+$/, '')
+  const candidates = {
+    name: base,
+    city: withLocation(base, city?.nombre ?? ''),
+    department: withLocation(base, department?.nombre ?? ''),
+    both: city && department ? withLocation(base, city.nombre + '-' + department.nombre) : '',
+    custom: custom.replace(/-+$/, ''),
+  }
+  const slug = candidates[mode] || (mode === 'custom' ? '' : base)
+  const {occupied, refresh} = useSubdomainAvailability(Object.values(candidates), show)
   const [subscription, setSubscription] = useState<SubscriptionInput>({students: 30, sites: 1, addons: []})
   const [error, setError] = useState<ApiError | null>(null)
   const [created, setCreated] = useState<{data: CreateColegioResponse; rectorEmail: string} | null>(
@@ -74,6 +95,9 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
 
   const reset = () => {
     setForm(EMPTY)
+    setLocation({})
+    setMode('name')
+    setCustom('')
     setSubscription({students: 30, sites: 1, addons: []})
     setError(null)
     setCreated(null)
@@ -89,11 +113,13 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
+    if (!slug || occupied?.includes(slug) || create.isPending) return
     setError(null)
     create.mutate(
       {
         name: form.name,
-        slug: form.slug,
+        slug,
+        ...location,
         rector_email: form.rector_email,
         rector_name: form.rector_name.trim() || undefined,
         legal_name: form.legal_name.trim() || null,
@@ -107,6 +133,7 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
           toast.success(t('common.toast.created', {name: data.colegio.name}))
         },
         onError: (err) => {
+          void refresh()
           if (err instanceof ApiError) {
             setError(err)
             if (!err.errors) toast.error(err.message)
@@ -183,17 +210,14 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
                 className={`form-control form-control-solid ${fe('name') ? 'is-invalid' : ''}`}
                 placeholder={t('colegios.field.namePh')}
                 value={form.name}
-                onChange={(e) =>
-                  set({
-                    name: e.target.value,
-                    ...(form.slugTouched ? {} : {slug: slugify(e.target.value)}),
-                  })
-                }
+                required
+                onChange={(e) => set({name: e.target.value})}
               />
               {fe('name') && <div className='invalid-feedback'>{fe('name')}</div>}
             </div>
 
             {/* Subdominio */}
+            <SchoolLocationFields departments={departments} value={location} onChange={setLocation} fieldError={fe} />
             <div className='fv-row mb-7'>
               <label className='required fs-6 fw-semibold mb-2'>{t('common.subdomain')}</label>
               <div className='input-group'>
@@ -201,13 +225,28 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
                   type='text'
                   className={`form-control form-control-solid ${fe('slug') ? 'is-invalid' : ''}`}
                   placeholder={t('colegios.field.subdomainPh')}
-                  value={form.slug}
-                  readOnly
+                  aria-label={t('common.subdomain')}
+                  value={mode === 'custom' ? custom : slug}
+                  readOnly={mode !== 'custom'}
+                  maxLength={63}
+                  onChange={e => {setCustom(slugify(e.target.value).slice(0, 63)); setError(null)}}
                 />
-                <span className='input-group-text'>.localhost</span>
+                <span className='input-group-text'>.{hosts.publicHost}</span>
               </div>
               {fe('slug') && <div className='text-danger fs-7 mt-1'>{fe('slug')}</div>}
-              <div className='text-muted fs-8 mt-1'>{t('academico.estructura.sede.slugHelp', {domain: `${form.slug || t('colegios.field.subdomainPh')}.localhost`})}</div>
+              {occupied?.includes(slug) && <div className='text-danger mt-2' role='status'>{t('colegios.field.subdomainTaken')}</div>}
+              <div className='d-flex flex-wrap gap-2 mt-3'>
+                {(['name', 'city', 'department', 'both'] as const).map((option, index, options) => {
+                  const alternative = candidates[option]
+                  if (!alternative || alternative === slug || occupied?.includes(alternative)
+                    || options.slice(0, index).some(key => candidates[key] === alternative)) return null
+                  if (mode === 'name' && !occupied?.includes(base)) return null
+                  return <button type='button' key={option} className='btn btn-sm btn-light-primary'
+                    onClick={() => {setMode(option); setError(null)}}>{t('colegios.field.useSlug', {slug: alternative})}</button>
+                })}
+                {mode !== 'custom' && <button type='button' className='btn btn-sm btn-light'
+                  onClick={() => {setCustom(slug); setMode('custom'); setError(null)}}>{t('colegios.field.customSlug')}</button>}
+              </div>
             </div>
 
             {/* Razon social + NIT (opcionales) */}
@@ -297,7 +336,7 @@ const CreateColegioDialog: FC<Props> = ({show, onClose}) => {
             <button type='button' className='btn btn-light' onClick={handleClose}>
               {t('common.cancel')}
             </button>
-            <button type='submit' className='btn btn-primary' disabled={create.isPending}>
+            <button type='submit' className='btn btn-primary' disabled={create.isPending || !slug || occupied?.includes(slug)}>
               {create.isPending ? (
                 <span className='indicator-progress d-block'>
                   {t('common.pleaseWait')}

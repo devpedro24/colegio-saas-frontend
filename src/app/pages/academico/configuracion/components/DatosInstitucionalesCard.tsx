@@ -7,7 +7,7 @@ import {onboardingKey, useOnboarding} from '@/app/modules/onboarding/onboarding.
 import {LogoUploader} from '@/app/modules/onboarding/LogoUploader'
 import {ApiError} from '@/lib/api/client'
 import {useToast} from '@/lib/ui/toast'
-import {useDatosInstitucionales, useUpdateDatosInstitucionales} from '../configuracion.api'
+import {useDatosInstitucionales, useGuardarDirectorioPublico, useUpdateDatosInstitucionales} from '../configuracion.api'
 import type {DatosInstitucionales} from '../configuracion.types'
 import {ContactMobileInput} from '@/lib/ui/ContactMobileInput'
 import {cleanInstitutionField, institutionFieldProps} from '@/lib/validation/institutionInput'
@@ -190,6 +190,8 @@ const DatosInstitucionalesCard: FC = () => {
 
   const t = (id: string) => intl.formatMessage({id})
   const {data, isLoading, isError} = useDatosInstitucionales()
+  const directory = useGuardarDirectorioPublico()
+  const toast = useToast()
 
   return (
     <div className='card'>
@@ -219,6 +221,21 @@ const DatosInstitucionalesCard: FC = () => {
         )}
 
         {!isLoading && !isError && <DatosForm datos={data?.data} />}
+        {!isError && typeof data?.directorio_publico === 'boolean' && (
+          <div className='border-top pt-7 mt-7'>
+            <label className='form-check form-switch'>
+              <input type='checkbox' role='switch' className='form-check-input'
+                checked={data.directorio_publico} disabled={directory.isPending}
+                aria-describedby='school-directory-help'
+                onChange={event => directory.mutate(event.target.checked, {
+                  onSuccess: () => toast.success(t('academico.config.datos.toast.saved')),
+                  onError: () => toast.error(t('common.toast.saveError')),
+                })} />
+              <span className='form-check-label'>{t('academico.config.datos.directory')}</span>
+            </label>
+            <p id='school-directory-help' className='text-muted mt-2'>{t('academico.config.datos.directoryHelp')}</p>
+          </div>
+        )}
         {!isLoading && !isError && <LogoEditor />}
       </div>
     </div>
