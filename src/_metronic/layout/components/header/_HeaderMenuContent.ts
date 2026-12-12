@@ -96,12 +96,13 @@ export const getHeaderMenuHtml = (
   const configBlock = platformMode
     ? dropdown('header.menu.config', [
       ['colegios.title', '/configuracion/colegios', 'abstract-26'],
+      ['demoRequests.title', '/configuracion/solicitudes-demo', 'sms'],
       ['common.plans', '/configuracion/planes', 'credit-cart'],
       ['rbac.title', '/configuracion/roles-permisos', 'security-user'],
     ])
     : ''
 
-  const auditBlock = platformMode ? `<div class="menu-item"><a class="menu-link" href="/configuracion/auditoria" data-kt-nav="/configuracion/auditoria"><span class="menu-icon"><i class="ki-solid ki-notepad fs-3"></i></span><span class="menu-title">${esc(t('audit.title'))}</span></a></div>` : ''
+  const auditBlock = platformMode ? moduleLink('audit.title', '/configuracion/auditoria') : ''
   // El megamenú de demostración de Metronic no representa permisos del colegio.
   if (colegioMode) return `${academicoBlock}${modulosBlock}${usersBlock}`
   return String.raw`${academicoBlock}${modulosBlock}${usersBlock}${configBlock}${auditBlock}

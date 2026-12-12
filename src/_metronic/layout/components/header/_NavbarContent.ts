@@ -414,7 +414,7 @@ export const getNavbarHtml = (
 															<!--end::Symbol-->
 															<!--begin::Title-->
 															<div class="d-flex flex-column">
-																<a href="#" class="fs-6 text-gray-800 text-hover-primary fw-semibold">Colegio SaaS</a>
+																<a href="#" class="fs-6 text-gray-800 text-hover-primary fw-semibold">GirCampus</a>
 																<span class="fs-7 text-muted fw-semibold">#45789</span>
 															</div>
 															<!--end::Title-->

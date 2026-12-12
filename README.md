@@ -1,4 +1,8 @@
-# React + TypeScript + Vite
+# GirCampus
+
+En la portada pública, **Ingresar** permite buscar por nombre los colegios que su rector haya autorizado en **Ajustes institucionales → Datos institucionales**. La visibilidad está desactivada por defecto. Los resultados muestran el nombre, la ubicación registrada y el subdominio. En el alta, el superusuario puede distinguir colegios homónimos mediante el municipio, el departamento o un subdominio personalizado. Quien ya conoce el subdominio de su colegio o sede también puede usarlo directamente. El acceso de administración se distribuye por separado. Las rutas privadas escritas en el dominio público regresan a la portada.
+
+Define `FRONTEND_URL` en el `.env` del backend (o en `.env.compartido` con el arranque compartido). Usa el origen público completo, por ejemplo `https://gircampus.com`. Laravel y Vite derivan `app.gircampus.com`, `inmaculada.gircampus.com` y `norte.inmaculada.gircampus.com`. Si compilas el frontend por separado, pasa la misma variable al proceso de compilación. Reinicia Vite en desarrollo; para publicar, recompila el frontend y regenera las cachés de configuración y rutas de Laravel. Configura también DNS, el proxy y HTTPS para los nombres públicos de colegios y sedes. El ejemplo Nginx del backend sirve `campus.html` en el dominio público e `index.html` en los subdominios.
 
 Resumen de los módulos entregados y sus límites: [docs/ENTREGAS_2026-09.md](docs/ENTREGAS_2026-09.md).
 

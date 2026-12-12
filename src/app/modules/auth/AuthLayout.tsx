@@ -1,3 +1,5 @@
+import {isPlatform} from '@/lib/subdomain'
+import {campusLogo} from '@/lib/campus-brand'
 
 import { useEffect, useState } from 'react'
 import type {ReactNode} from 'react'
@@ -13,9 +15,7 @@ const AuthLayout = ({children}: {children?: ReactNode} = {}) => {
   // Verifica que el tenant (subdominio) exista antes de mostrar el login.
   // Subdominios no registrados muestran pantalla en blanco.
   useEffect(() => {
-    const hostname = window.location.hostname
-    const isCentral = hostname === '127.0.0.1' || hostname === 'localhost'
-    if (isCentral) { setLoading(false); return }
+    if (isPlatform()) { setLoading(false); return }
     api.get<{ok: boolean}>('/tenant-status')
       .then(() => setLoading(false))
       .catch(() => { setLoading(false); setInvalid(true) })
@@ -81,7 +81,12 @@ const AuthLayout = ({children}: {children?: ReactNode} = {}) => {
         <div className='d-flex flex-column flex-center py-15 px-5 px-md-15 w-100'>
           {/* begin::Logo */}
           <Link to='/' className='mb-12'>
-            <span className='text-white fs-2qx fw-bold'>Colegio SaaS</span>
+            {isPlatform() ? (
+              <span className='d-flex align-items-center gap-3 text-white fs-2qx fw-bold'>
+                <img src={campusLogo} alt='' className='h-55px w-auto' />
+                GirCampus
+              </span>
+            ) : <span className='text-white fs-2qx fw-bold'>GirCampus</span>}
           </Link>
           {/* end::Logo */}
 

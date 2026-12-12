@@ -7,14 +7,12 @@ import {KTIcon, reInitMenu} from '../../../helpers'
 import {LayoutSetup, useLayout} from '../../core'
 import {Header} from './Header'
 import {Navbar} from './Navbar'
-import {useAuth} from '@/app/modules/auth'
-import {useOnboarding} from '@/app/modules/onboarding/onboarding.api'
+import {useNavigationLogo} from '@/lib/campus-brand'
 
 export function HeaderWrapper() {
   const {config, classes} = useLayout()
   const intl = useIntl()
-  const {currentUser} = useAuth()
-  const branding = useOnboarding(currentUser?.tenant_channel, !currentUser?.is_platform)
+  const logo = useNavigationLogo()
   if (config.app?.header?.default?.container === 'fluid') {
     LayoutSetup.classes.headerContainer.push('container-fluid')
   } else {
@@ -92,8 +90,8 @@ export function HeaderWrapper() {
         <div className='d-flex align-items-center flex-grow-1 flex-lg-grow-0 me-1 me-lg-0'>
           <Link to='/dashboard' className='d-flex align-items-center' aria-label='Ir al inicio'>
             <img
-              src={branding.data?.logo_url ?? '/media/logo-colegio-transparent.png'}
-              alt='Logo del colegio'
+              src={logo.src}
+              alt={logo.alt}
               className='h-55px w-auto'
               style={{minWidth: 55, maxWidth: 'min(165px, 25vw)', objectFit: 'contain'}}
             />

@@ -724,7 +724,7 @@ try {
       if (aulaMode && req.method === 'GET' && /^\/api\/aula\/adjuntos\/[A-Za-z0-9_-]{24}\/vista-oficina$/.test(url.pathname)) {
         const pptx = url.pathname.includes('/' + 'g'.repeat(24) + '/')
         res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify({data: {script_url: 'http://127.0.0.1:5197/office/web-apps/apps/api/documents/api.js',
+        res.end(JSON.stringify({data: {script_url: 'http://app.localhost:5197/office/web-apps/apps/api/documents/api.js',
           config: {token: 'signed-test-config', documentType: pptx ? 'slide' : 'word',
             document: {fileType: pptx ? 'pptx' : 'docx', title: pptx ? 'Presentación de clase.pptx' : 'Guía de lectura.docx'}}}}))
         return
@@ -783,6 +783,7 @@ try {
       }
       if (url.pathname === '/api/platform/dashboard/resumen') {
         fixture = {data: {total: 42, activos: 37, configurando: 4, planes_activos: 2,
+          pendientes: [{tipo: 'revisar_demo', cantidad: 2}],
           planes: [{key: 'premium', nombre: 'Premium', cantidad: 16}],
           recientes: [{slug: 'colegio-prueba', nombre: 'Colegio de prueba'}]}}
       }
@@ -1126,7 +1127,7 @@ try {
   }}]})
   await server.listen()
   console.log('Smoke API and Vite ready.')
-  browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', 'about:blank'], {windowsHide: true, stdio: 'ignore'})
+  browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--host-resolver-rules=MAP app.localhost 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1', 'about:blank'], {windowsHide: true, stdio: 'ignore'})
   const activePortFile = path.join(profile, 'DevToolsActivePort')
   for (let i = 0; i < 150 && !fs.existsSync(activePortFile); i++) await sleep(100)
   assert.ok(fs.existsSync(activePortFile), 'Browser debugging endpoint did not start.')
@@ -1168,7 +1169,7 @@ try {
   await command('Page.enable'); await command('Runtime.enable')
   await command('Page.addScriptToEvaluateOnNewDocument', {source: `document.cookie='school_saas_csrf=smoke-csrf; path=/';localStorage.setItem('i18nConfig',JSON.stringify({selectedLang:'es'}));`})
   await command('Emulation.setDeviceMetricsOverride', {width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false})
-  const navigate = async (route, text) => { console.log('Checking', route); await command('Page.navigate', {url: `http://127.0.0.1:5197${route}`}); await until(`document.body.innerText.includes(${JSON.stringify(text)})`) }
+  const navigate = async (route, text) => { console.log('Checking', route); await command('Page.navigate', {url: `http://app.localhost:5197${route}`}); await until(`document.body.innerText.includes(${JSON.stringify(text)})`) }
   const screenshot = async (name, full = false) => { const image = await command('Page.captureScreenshot', {format: 'png', captureBeyondViewport: full}); fs.writeFileSync(path.join(artifacts, `${name}.png`), Buffer.from(image.data, 'base64')) }
   const assertIndicatorNavigationCache = async condition => {
     await evaluate(`document.querySelector('[data-kt-nav="/academico/anos-lectivos"]').click()`)
@@ -1202,7 +1203,7 @@ try {
   }
   if (process.argv.includes('--role-dashboards')) {
     const {runRoleDashboardSmoke} = await import('./role-dashboard-smoke.mjs')
-    await runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads})
+    await runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads, detailedReads})
   } else if (sedesMode) {
     await runSedesSmoke({fixture:sedesApi,user,navigate,evaluate,until,command,screenshot,errors})
   } else if (toastMode) {
@@ -1768,16 +1769,16 @@ try {
     assert.equal(await evaluate(`!!document.querySelector('select[aria-label="Grupo"]')`), false,
       'A historical assignment must not create a redundant group selector in the current month.')
     assert.ok(eventFixture.readUrls.some(url => url.includes(`grupo_token=${urlTokens.group}`)), 'Calendar must query the assigned group')
-    await command('Page.navigate', {url: 'http://127.0.0.1:5197/academico/anos-lectivos'})
+    await command('Page.navigate', {url: 'http://app.localhost:5197/academico/anos-lectivos'})
     await until(`location.pathname === '/dashboard'`)
     for (const denied of ['/academico/estructura', '/academico/plan-estudios',
       '/academico/parametros-academicos', '/academico/siee']) {
-      await command('Page.navigate', {url: `http://127.0.0.1:5197${denied}`})
+      await command('Page.navigate', {url: `http://app.localhost:5197${denied}`})
       await until(`location.pathname === '/dashboard'`)
     }
     user.permissions = user.permissions.filter(permission => permission !== 'boletines.plantillas.ver')
     user.institution.plan.features = user.institution.plan.features.filter(feature => feature !== 'boletines_predefinidos')
-    await command('Page.navigate', {url: 'http://127.0.0.1:5197/academico/boletines/plantillas'})
+    await command('Page.navigate', {url: 'http://app.localhost:5197/academico/boletines/plantillas'})
     await until(`location.pathname === '/academico/boletines'`)
     assert.ok(!apiReads.some(read => read === '/api/anos-lectivos' || read === '/api/estructura/sedes'))
     assert.deepEqual(errors, [], 'Uncaught browser errors in teacher navigation.')
@@ -2700,7 +2701,7 @@ try {
     await until(`location.pathname === '/ajustes-institucionales/sedes/${urlTokens.sede}' && document.body.innerText.includes('Sede Norte')`)
     await evaluate(`document.querySelector('a[href="/ajustes-institucionales/sedes"]').click()`)
     await until(`location.pathname === '/ajustes-institucionales/sedes' && document.querySelector('table tbody')?.innerText.includes('Sede Norte')`)
-    await command('Page.navigate', {url: 'http://127.0.0.1:5197/academico/sedes/opaque-sede-one'})
+    await command('Page.navigate', {url: 'http://app.localhost:5197/academico/sedes/opaque-sede-one'})
     await until(`location.pathname === '/ajustes-institucionales/sedes/${urlTokens.sede}' && document.body.innerText.includes('Sede Norte')`)
     for (const [legacy, destination] of [
       ['datos', '/ajustes-institucionales/datos'],
@@ -2709,17 +2710,17 @@ try {
       ['metodo', '/academico/parametros-academicos'],
       ['modelo', '/academico/parametros-academicos'],
     ]) {
-      await command('Page.navigate', {url: `http://127.0.0.1:5197/academico/configuracion?tab=${legacy}`})
+      await command('Page.navigate', {url: `http://app.localhost:5197/academico/configuracion?tab=${legacy}`})
       await until(`location.pathname === ${JSON.stringify(destination)} && (document.querySelector(${JSON.stringify(['datos', 'sedes'].includes(legacy) ? '.institutional-settings__header' : '.card-header h3')})?.textContent.includes(${JSON.stringify(['datos', 'sedes'].includes(legacy) ? 'Ajustes institucionales' : 'Parámetros académicos')}) ?? false)`)
       if (['escala', 'metodo', 'modelo'].includes(legacy)) {
         assert.equal(await evaluate(`new URLSearchParams(location.search).get('tab')`), legacy, `Legacy ${legacy} tab must be preserved.`)
       }
     }
     for (const section of ['datos', 'horario', 'sedes']) {
-      await command('Page.navigate', {url: `http://127.0.0.1:5197/academico/ajustes-institucionales/${section}`})
+      await command('Page.navigate', {url: `http://app.localhost:5197/academico/ajustes-institucionales/${section}`})
       await until(`location.pathname === '/ajustes-institucionales/${section}' && !!document.querySelector('.institutional-settings__header')`)
     }
-    await command('Page.navigate', {url: 'http://127.0.0.1:5197/ajustes-institucionales'})
+    await command('Page.navigate', {url: 'http://app.localhost:5197/ajustes-institucionales'})
     await until(`location.pathname === '/ajustes-institucionales/datos' && !!document.querySelector('.institutional-settings__header')`)
     await navigate('/academico/parametros-academicos?tab=escala', 'Parámetros académicos')
     assert.ok(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth + 1`), 'Academic parameters page overflows on mobile.')

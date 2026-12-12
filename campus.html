@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f1">
+  <meta name="description" content="Conoce GirCampus, la plataforma para gestionar matrículas, aula virtual, asistencia, notas y trayectoria académica de tu colegio.">
+  <title>GirCampus · Gestión escolar</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=birrete">
+  <link rel="stylesheet" href="/src/campus/campus.css">
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top"><div class="frame nav">
+    <a class="brand" href="#inicio" aria-label="GirCampus, inicio"><img class="mark" src="/media/campus-girgit.webp" alt=""><b>GirCampus</b></a>
+    <nav aria-label="Navegación principal"><a href="#modulos">Módulos</a><a href="#perfiles">Para quién</a><a href="#preguntas">Preguntas</a></nav>
+    <div class="nav-actions">
+      <button type="button" class="school-entry" data-open="school-dialog">Ingresar</button>
+      <button type="button" class="action login" data-open="demo-dialog">Solicitar demo <span aria-hidden="true">↗</span></button>
+    </div>
+  </div></header>
+  <main id="contenido">
+    <section id="inicio" class="hero frame" aria-labelledby="titulo">
+      <div class="intro"><p class="eyebrow"><i class="rule"></i> Plataforma de gestión escolar</p>
+        <h1 id="titulo">La vida de <br>tu colegio,<br><em>en un solo lugar.</em></h1>
+        <p class="lead">De la primera matrícula al último boletín. Conecta a quienes enseñan, aprenden y acompañan cada jornada escolar.</p>
+        <a class="action explore" href="#modulos">Explorar los módulos <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-art">
+        <div class="photo"><img src="/src/campus/classroom.webp" alt="Tres estudiantes colaboran en una actividad escrita en el aula" fetchpriority="high"></div>
+        <div class="photo-tag"><span aria-hidden="true">✳</span> Comunidad educativa</div>
+        <div class="sample"><div class="sample-icon" aria-hidden="true">✓</div><div><small>Vista de ejemplo · Matrículas</small><strong>Grupo confirmado</strong></div></div>
+      </div>
+    </section>
+    <div class="directory"><nav class="frame" aria-label="Índice de módulos">
+      <a href="#matriculas"><small>01</small> Matrículas</a>
+      <a href="#academico"><small>02</small> Gestión académica</a>
+      <a href="#aula"><small>03</small> Aula virtual</a>
+      <a href="#comunidad"><small>04</small> Asistencia y agenda</a>
+      <a href="#trayectoria"><small>05</small> Evaluación y trayectoria</a>
+    </nav></div>
+    <section id="modulos" class="tour frame" aria-labelledby="tour-heading">
+      <p class="eyebrow"><i class="rule"></i> Recorrido por el campus</p>
+      <h2 id="tour-heading">Por dentro del <em>colegio.</em></h2>
+      <div class="walk"><div class="chapters">
+          <article class="chapter" id="matriculas" data-chapter="0" aria-labelledby="matriculas-title">
+            <p class="eyebrow"><span class="index">01</span> Matrículas</p>
+            <h3 id="matriculas-title">De la solicitud al grupo.</h3><p>Las familias solicitan su PIN y adjuntan los documentos. El colegio revisa el expediente, comunica la admisión y confirma el grupo.</p>
+            <ul class="tags"><li>PIN de inscripción</li><li>Revisión documental</li><li>Asignación de grupo</li></ul>
+          </article>
+          <article class="chapter" id="academico" data-chapter="1" aria-labelledby="academico-title">
+            <p class="eyebrow"><span class="index">02</span> Gestión académica</p>
+            <h3 id="academico-title">Un mapa para el año lectivo.</h3><p>Organiza periodos, jornadas, grados y grupos. Vincula las materias del plan de estudios con sus docentes y horarios.</p>
+            <ul class="tags"><li>Años y periodos</li><li>Plan de estudios</li><li>Horarios</li></ul>
+          </article>
+          <article class="chapter" id="aula" data-chapter="2" aria-labelledby="aula-title">
+            <p class="eyebrow"><span class="index">03</span> Aula virtual</p>
+            <h3 id="aula-title">El trabajo de clase continúa aquí.</h3><p>Comparte recursos y tareas con el grupo. Cada estudiante puede consultar sus entregas, la retroalimentación y los materiales que publica su docente.</p>
+            <ul class="tags"><li>Recursos</li><li>Entregas</li><li>Retroalimentación</li></ul>
+          </article>
+          <article class="chapter" id="comunidad" data-chapter="3" aria-labelledby="comunidad-title">
+            <p class="eyebrow"><span class="index">04</span> Asistencia y agenda</p>
+            <h3 id="comunidad-title">Cada grupo, al día.</h3><p>Registra la asistencia de la clase, revisa las justificaciones y publica eventos para los grupos que participan. Las novedades llegan a quienes les corresponden.</p>
+            <ul class="tags"><li>Asistencia</li><li>Eventos</li><li>Novedades</li></ul>
+          </article>
+          <article class="chapter" id="trayectoria" data-chapter="4" aria-labelledby="trayectoria-title">
+            <p class="eyebrow"><span class="index">05</span> Evaluación y trayectoria</p>
+            <h3 id="trayectoria-title">La historia detrás de cada nota.</h3><p>Desde la planilla hasta el boletín, consulta las definitivas por periodo, las valoraciones pendientes y las equivalencias aprobadas del estudiante.</p>
+            <ul class="tags"><li>Planilla de notas</li><li>Boletines</li><li>Certificados</li></ul>
+          </article>
+        </div>
+        <aside class="stage" aria-label="Vistas de ejemplo de los módulos">
+          <div class="stage-head"><span>GirCampus</span><span>Vista de ejemplo</span></div>
+          <div id="preview"></div>
+          <div class="stage-foot"><span id="counter">01 / 05</span><div id="steps"><a href="#matriculas" aria-label="Ver Matrículas" aria-current="step"></a><a href="#academico" aria-label="Ver Gestión académica" ></a><a href="#aula" aria-label="Ver Aula virtual" ></a><a href="#comunidad" aria-label="Ver Asistencia y agenda" ></a><a href="#trayectoria" aria-label="Ver Evaluación y trayectoria" ></a></div></div>
+        </aside>
+      </div>
+    </section>
+    <section id="perfiles" class="roles"><div class="frame">
+      <p class="eyebrow"><i class="rule"></i> Perfiles de acceso</p><h2>Un campus para <em>cada rol.</em></h2>
+      <div class="roles-grid">
+        <article><span aria-hidden="true">⌂</span><h3>Rectoría y coordinación</h3><p>Consulta pendientes, revisa matrículas y acompaña la gestión académica de las sedes que administras.</p></article>
+        <article><span aria-hidden="true">✎</span><h3>Docentes</h3><p>Organiza recursos de clase, registra asistencia y evalúa las actividades de tus grupos.</p></article>
+        <article><span aria-hidden="true">✧</span><h3>Estudiantes y familias</h3><p>Desde el perfil del estudiante, consulta tareas, próximos eventos, resultados y boletines.</p></article>
+      </div></div></section>
+    <section id="preguntas" class="faq frame"><div><p class="eyebrow"><i class="rule"></i> Acceso al campus</p><h2>Preguntas<br><em>frecuentes.</em></h2></div>
+      <div class="answers">
+        <details open><summary>¿Cómo ingreso al campus de mi colegio?</summary><p>Abre el enlace que te entregó tu institución e inicia sesión con tu cuenta. Cada colegio tiene su propia dirección de acceso.</p></details>
+        <details><summary>¿Dónde solicito el PIN de inscripción?</summary><p>El colegio comparte un enlace para cada convocatoria. Allí puedes solicitar el PIN y consultar los pasos para continuar la inscripción.</p></details>
+        <details><summary>¿Cómo encuentro mi colegio?</summary><p>Pulsa «Ingresar» y busca su nombre. Si tu colegio prefiere mantener su acceso privado, usa el enlace o el subdominio que te entregó.</p></details>
+      </div>
+    </section>
+  </main>
+  <dialog id="school-dialog" class="campus-dialog" aria-labelledby="school-title">
+    <button class="dismiss" type="button" aria-label="Cerrar">×</button>
+    <h2 id="school-title">Ingresar al colegio</h2>
+    <label>Nombre del colegio<input id="school-name" type="search" maxlength="120" autocomplete="off" placeholder="Ej. Inmaculada"></label>
+    <p id="school-search-status" role="status">Escribe al menos tres caracteres.</p>
+    <ul id="school-results" aria-label="Colegios encontrados"></ul>
+    <details class="school-direct"><summary>Conozco el subdominio de mi colegio o sede</summary>
+    <form id="school-form" method="post">
+      <label>Subdominio del colegio o sede<input name="codigo" required maxlength="127" autocapitalize="none" spellcheck="false" placeholder="Ej. inmaculada"></label>
+      <p class="form-status" role="status"></p>
+      <button class="action login" type="submit">Continuar</button>
+    </form>
+    </details>
+  </dialog>
+  <dialog id="demo-dialog" class="campus-dialog" aria-labelledby="demo-title">
+    <button class="dismiss" type="button" aria-label="Cerrar">×</button>
+    <h2 id="demo-title">Solicitar una demo</h2>
+    <p>Cuéntanos de tu colegio. Usaremos estos datos para contactarte y coordinar la demostración.</p>
+    <form id="demo-form" method="post">
+      <div class="form-grid">
+        <label>Nombre completo<input name="nombre" required maxlength="120" autocomplete="name"></label>
+        <label>Correo electrónico<input name="correo" type="email" required maxlength="254" autocomplete="email"></label>
+        <label>Celular de contacto<input name="celular" type="tel" required maxlength="32" autocomplete="tel" placeholder="Ej. +57 300 123 4567"></label>
+        <label>Nombre del colegio<input name="colegio" required maxlength="180" autocomplete="organization"></label>
+        <label>Cargo<input name="cargo" required maxlength="80" autocomplete="organization-title" placeholder="Ej. Rectora"></label>
+        <label>Estudiantes aproximados<input name="estudiantes" type="number" min="1" max="1000000" step="1" required inputmode="numeric"></label>
+      </div>
+      <p class="form-status" role="status"></p>
+      <button class="action login" type="submit">Enviar solicitud</button>
+    </form>
+  </dialog>
+  <footer><div class="frame"><a class="brand" href="#inicio"><img class="mark" src="/media/campus-girgit.webp" alt=""><b>GirCampus</b></a><span>Gestión escolar por GirGit</span><a href="#inicio">Volver arriba ↑</a></div></footer>
+  <script type="module" src="/src/campus/tour.ts"></script>
+</body></html>
