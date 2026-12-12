@@ -6,6 +6,7 @@ import PlanesPage from './planes/PlanesPage'
 import RbacPage from './rbac/RbacPage'
 import AuditoriaPage from './auditoria/AuditoriaPage'
 import SchoolMailRequestsPage from './correo/SchoolMailRequestsPage'
+import DemoRequestsPage from './demos/DemoRequestsPage'
 
 // Router anidado del modulo Configuracion. Cada pagina ya trae su propio
 // <PageTitle> + <Content>, por eso aqui NO se envuelve con ToolbarWrapper/Content.
@@ -25,6 +26,7 @@ const ConfigPage: FC = () => {
       <Route path='roles-permisos' element={<RbacPage />} />
       <Route path='auditoria' element={<AuditoriaPage />} />
       <Route path='correo-solicitudes' element={<SchoolMailRequestsPage />} />
+      <Route path='solicitudes-demo' element={<DemoRequestsPage />} />
       <Route index element={<Navigate to='/configuracion/colegios' />} />
     </Routes>
   )

@@ -24,6 +24,7 @@ export type SchoolSummary = {
 
 type PlatformSummary = {
   total: number; activos: number; configurando: number; planes_activos: number
+  pendientes: {tipo: 'revisar_demo'; cantidad: number}[]
   recientes: {nombre: string; slug: string}[]
   planes: {key: string; nombre: string; cantidad: number}[]
 }

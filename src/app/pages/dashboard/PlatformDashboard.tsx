@@ -1,4 +1,6 @@
+import {hosts} from '@/lib/subdomain'
 import {usePlatformDashboard} from './dashboard.api'
+import {PendingTasks} from './PendingTasks'
 import {useIntl} from 'react-intl'
 import {Link} from 'react-router-dom'
 import {DashboardLayout, Icon, ModuleLinks, Panel} from './DashboardLayout'
@@ -8,8 +10,7 @@ export default function PlatformDashboard() {
   const t = (id: string) => intl.formatMessage({id})
   const summary = usePlatformDashboard()
   const data = summary.data
-  const host = window.location.hostname
-  const schoolDomain = ['127.0.0.1', '[::1]'].includes(host) ? 'localhost' : host
+  const schoolDomain = hosts.publicHost
   const directory = '/configuracion/colegios'
   const modules = [
     {path: directory, label: t('colegios.title'), icon: 'buildings'},
@@ -34,6 +35,7 @@ export default function PlatformDashboard() {
       </dt><dd><strong>{m.value == null ? '—' : intl.formatNumber(m.value)}</strong></dd></div>)}
     </dl>
     <div className='school-dashboard__workspace'>
+      {data && <PendingTasks tasks={data.pendientes ?? []} />}
       <Panel id='platform-schools' title={t('schoolDashboard.recentSchools')} icon='buildings' tone='blue'
         footer={<Link to={directory}>{t('colegios.title')} →</Link>}>
         {summary.isPending ? <p role='status'>{t('schoolDashboard.loading')}</p>

@@ -74,9 +74,9 @@ export const profileDetailsInitValues: IProfileDetails = {
   avatar: "media/avatars/300-1.jpg",
   fName: "Max",
   lName: "Smith",
-  company: "Colegio SaaS",
+  company: "GirCampus",
   contactPhone: "044 3276 454 935",
-  companySite: "colegiosaas.com",
+  companySite: "",
   country: "",
   language: "",
   timeZone: "",
@@ -89,7 +89,7 @@ export const profileDetailsInitValues: IProfileDetails = {
 };
 
 export const updateEmail: IUpdateEmail = {
-  newEmail: "admin@colegiosaas.com",
+  newEmail: "",
   confirmPassword: "",
 };
 

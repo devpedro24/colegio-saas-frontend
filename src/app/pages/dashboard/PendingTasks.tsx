@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom'
 import {Icon, Panel} from './DashboardLayout'
 
 const destinations = {
+  revisar_demo: ['taskDemo', 'taskDemoDescription', 'amber', '/configuracion/solicitudes-demo?estado=pendientes'],
   asignar_grupo: ['taskGroup', 'taskGroupDescription', 'violet', '/admisiones/solicitudes?pendientes=1&estado=aprobada'],
   revisar_expediente: ['taskReview', 'taskReviewDescription', 'amber', '/admisiones/solicitudes?pendientes=1&estado=por_revisar'],
   decidir_admision: ['taskDecision', 'taskDecisionDescription', 'blue', '/admisiones/solicitudes?pendientes=1&estado=validada'],

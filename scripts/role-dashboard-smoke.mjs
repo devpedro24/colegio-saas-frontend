@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads}) {
+export async function runRoleDashboardSmoke({user, fixtures, event, navigate, until, evaluate, command, screenshot, errors, apiReads, detailedReads}) {
   const upcoming = '/api/eventos/proximos'
   const trend = '/api/asistencias/tendencia'
   const trendCard = "document.querySelector('#school-dashboard-attendance')?.closest('section')"
@@ -198,7 +198,30 @@ export async function runRoleDashboardSmoke({user, fixtures, event, navigate, un
   assert.ok(!apiReads.slice(reads).includes(enrollment))
   assert.ok(!apiReads.slice(reads).includes(trend))
   assert.equal(await evaluate("!!document.querySelector('#school-dashboard-events')"), false)
+  await until(taskCard + "?.querySelector('a[href=\"/configuracion/solicitudes-demo?estado=pendientes\"] strong')?.textContent === '2'")
   await screenshot('dashboard-plataforma')
+  const inboxPath = '/api/platform/solicitudes-demo'
+  fixtures[inboxPath] = {data: [], current_page: 1, last_page: 1}
+  await evaluate(taskCard + '.querySelector("a").click()')
+  await until("document.body.innerText.includes('No hay solicitudes de demo pendientes.')")
+  const beforeTyping = detailedReads.length
+  const inboxReads = () => detailedReads.slice(beforeTyping).filter(path => path.startsWith(inboxPath))
+  await evaluate("document.querySelector('input[type=search]').focus()")
+  for (const character of 'Norte') {
+    await command('Input.insertText', {text: character})
+    await new Promise(resolve => setTimeout(resolve, 95))
+  }
+  assert.deepEqual(inboxReads(), [], 'Typing must not query each prefix.')
+  await until("document.body.innerText.includes('Ninguna solicitud coincide')")
+  assert.deepEqual(inboxReads(), [inboxPath + '?estado=pendientes&buscar=Norte'])
+  await command('Input.insertText', {text: ' Sur'})
+  await evaluate("document.querySelector('a[href*=\"estado=revisadas\"]').click()")
+  await until("location.search === '?estado=revisadas&buscar=Norte+Sur' && document.body.innerText.includes('Ninguna solicitud coincide')")
+  await new Promise(resolve => setTimeout(resolve, 500))
+  assert.deepEqual(inboxReads(), [
+    inboxPath + '?estado=pendientes&buscar=Norte',
+    inboxPath + '?estado=revisadas&buscar=Norte+Sur',
+  ], 'Changing the filter must cancel the previous pending search.')
   fixtures['/api/platform/impersonar/estado'] = {data: {colegio: {name: 'Sede de prueba', slug: 'sede-prueba', channel_token: 's'.repeat(24)}}}
   fixtures[notices] = {data: [{url_token: notice.url_token, titulo: 'Circular de la sede', resumen: 'Horario de secretaría.'}]}
   fixtures[pending] = {data: [{tipo: 'asignar_grupo', cantidad: 1}]}
